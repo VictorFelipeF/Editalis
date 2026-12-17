@@ -1,0 +1,36 @@
+appId: com.monitordeestudos.app
+productName: monitor-de-estudos
+executableName: monitor-de-estudos
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**/*
+  - package.json
+  - "!out/**/*.map"
+  - "!node_modules/**/*"
+extraResources:
+  - from: build/icons/512x512.png
+    to: icon.png
+linux:
+  target:
+    - target: deb
+      arch:
+        - x64
+  icon: build/icons
+  syncDesktopName: true
+  synopsis: Monitor de horas líquidas de estudo
+  category: Education;Utility
+  maintainer: Victor Felipe <162606773+VictorFelipeF@users.noreply.github.com>
+  desktop:
+    entry:
+      Name: Editalis
+      GenericName: Plataforma de Estudos
+      Comment: Aplicativo desktop pessoal para monitoramento de horas líquidas de estudo
+      StartupWMClass: monitor-de-estudos
+      Categories: Education;Utility;
+      Terminal: "false"
+deb:
+  packageName: monitor-de-estudos
+  packageCategory: education
+  artifactName: ${name}_${version}_${arch}.${ext}

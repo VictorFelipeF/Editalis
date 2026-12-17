@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -49,7 +58,7 @@ describe('app-config', () => {
     );
   });
 
-  it('migrates legacy monitor-de-estudos SQLite database (including WAL/SHM) while keeping legacy backup intact', () => {
+  it('migrates legacy monitor-de-estudos SQLite database including real uncheckpointed WAL rows while keeping legacy backup intact', () => {
     const configRoot = makeTempRoot();
     const legacyDir = join(configRoot, 'monitor-de-estudos');
     const targetDir = join(configRoot, 'editalis');
@@ -57,35 +66,106 @@ describe('app-config', () => {
 
     const legacyDbPath = join(legacyDir, 'monitor-de-estudos.db');
     const legacyDb = openDatabase(legacyDbPath);
-    runMigrations(legacyDb);
-    createPlan(legacyDb, {
-      name: 'Concurso PF',
-      dailyGoalMinutes: 180,
-      weeklyGoalMinutes: 900
-    });
-    // Close cleanly, then place WAL/SHM sidecars to verify sidecar preservation alongside the DB
-    legacyDb.close();
-    writeFileSync(`${legacyDbPath}-wal`, Buffer.from(''));
-    writeFileSync(`${legacyDbPath}-shm`, Buffer.from(''));
+    try {
+      runMigrations(legacyDb);
+      // Disable autocheckpoint so the inserted plan lives strictly in the uncheckpointed -wal file
+      legacyDb.exec('PRAGMA wal_autocheckpoint = 0;');
+      createPlan(legacyDb, {
+        name: 'Concurso PF WAL',
+        dailyGoalMinutes: 180,
+        weeklyGoalMinutes: 900
+      });
 
-    const migrated = migrateLegacyDatabaseIfNeeded(targetDir);
+      const walPath = `${legacyDbPath}-wal`;
+      expect(existsSync(walPath)).toBe(true);
+      expect(statSync(walPath).size).toBeGreaterThan(0);
+
+      const migrated = migrateLegacyDatabaseIfNeeded(targetDir);
+      expect(migrated).toBe(true);
+    } finally {
+      legacyDb.close();
+    }
+
     const targetDbPath = getDatabasePath(targetDir);
-
-    expect(migrated).toBe(true);
     expect(existsSync(targetDbPath)).toBe(true);
     expect(existsSync(`${targetDbPath}-wal`)).toBe(true);
-    expect(existsSync(`${targetDbPath}-shm`)).toBe(true);
     // Legacy backup must remain untouched
     expect(existsSync(legacyDbPath)).toBe(true);
 
-    // Open copied database and confirm study data survived intact
+    // Open copied database and confirm the uncheckpointed WAL row survived intact
     const migratedDb = openDatabase(targetDbPath);
-    const row = migratedDb
-      .prepare('SELECT name, daily_goal_minutes FROM study_plans WHERE name = ?')
-      .get('Concurso PF') as { name: string; daily_goal_minutes: number } | undefined;
-    migratedDb.close();
+    try {
+      const row = migratedDb
+        .prepare('SELECT name, daily_goal_minutes FROM study_plans WHERE name = ?')
+        .get('Concurso PF WAL') as { name: string; daily_goal_minutes: number } | undefined;
+      expect(row).toEqual({ name: 'Concurso PF WAL', daily_goal_minutes: 180 });
+    } finally {
+      migratedDb.close();
+    }
+  });
 
-    expect(row).toEqual({ name: 'Concurso PF', daily_goal_minutes: 180 });
+  it('removes pre-existing stale target WAL/SHM sidecars when migrating a clean legacy DB', () => {
+    const configRoot = makeTempRoot();
+    const legacyDir = join(configRoot, 'monitor-de-estudos');
+    const targetDir = join(configRoot, 'editalis');
+    mkdirSync(legacyDir, { recursive: true });
+    mkdirSync(targetDir, { recursive: true });
+
+    const legacyDbPath = join(legacyDir, 'monitor-de-estudos.db');
+    const legacyDb = openDatabase(legacyDbPath);
+    runMigrations(legacyDb);
+    createPlan(legacyDb, { name: 'Concurso TCU', dailyGoalMinutes: 120, weeklyGoalMinutes: 600 });
+    legacyDb.close(); // checkpoints and deletes legacy -wal/-shm
+
+    const targetDbPath = getDatabasePath(targetDir);
+    writeFileSync(`${targetDbPath}-wal`, 'stale-corrupt-wal');
+    writeFileSync(`${targetDbPath}-shm`, 'stale-corrupt-shm');
+
+    expect(migrateLegacyDatabaseIfNeeded(targetDir)).toBe(true);
+    expect(existsSync(`${targetDbPath}-wal`)).toBe(false);
+    expect(existsSync(`${targetDbPath}-shm`)).toBe(false);
+
+    const migratedDb = openDatabase(targetDbPath);
+    try {
+      const row = migratedDb
+        .prepare('SELECT name FROM study_plans WHERE name = ?')
+        .get('Concurso TCU') as { name: string } | undefined;
+      expect(row).toEqual({ name: 'Concurso TCU' });
+    } finally {
+      migratedDb.close();
+    }
+  });
+
+  it('cleans up partial .migrating and sidecar files if copying a sidecar fails mid-write', () => {
+    const configRoot = makeTempRoot();
+    const legacyDir = join(configRoot, 'monitor-de-estudos');
+    const targetDir = join(configRoot, 'editalis');
+    mkdirSync(legacyDir, { recursive: true });
+
+    const legacyDbPath = join(legacyDir, 'monitor-de-estudos.db');
+    writeFileSync(legacyDbPath, 'legacy-db-bytes');
+    writeFileSync(`${legacyDbPath}-wal`, 'legacy-wal-bytes');
+    writeFileSync(`${legacyDbPath}-shm`, 'legacy-shm-bytes');
+
+    const targetDbPath = getDatabasePath(targetDir);
+
+    expect(() =>
+      migrateLegacyDatabaseIfNeeded(targetDir, {
+        copyFile: (src, dest) => {
+          if (String(dest).endsWith('-wal')) {
+            // Simulate partial write creating/truncating target -wal before failing
+            writeFileSync(dest, 'partial-wal');
+            throw new Error('ENOSPC: no space left on device');
+          }
+          copyFileSync(src, dest);
+        }
+      })
+    ).toThrow('ENOSPC');
+
+    expect(existsSync(targetDbPath)).toBe(false);
+    expect(existsSync(`${targetDbPath}.migrating`)).toBe(false);
+    expect(existsSync(`${targetDbPath}-wal`)).toBe(false);
+    expect(existsSync(`${targetDbPath}-shm`)).toBe(false);
   });
 
   it('never overwrites an existing editalis.db when legacy database also exists', () => {

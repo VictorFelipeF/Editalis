@@ -36,12 +36,19 @@ export function getDatabasePath(userDataDir: string): string {
   return join(userDataDir, DATABASE_FILENAME);
 }
 
+export interface MigrateLegacyDatabaseOptions {
+  copyFile?: (src: string, dest: string) => void;
+}
+
 /**
  * Copies the legacy `monitor-de-estudos.db` (and any SQLite WAL/SHM sidecars) into the new
  * `editalis` userData directory on first launch after the rename, preserving the legacy
  * directory untouched as a backup and never overwriting an existing `editalis.db`.
  */
-export function migrateLegacyDatabaseIfNeeded(userDataDir: string): boolean {
+export function migrateLegacyDatabaseIfNeeded(
+  userDataDir: string,
+  options: MigrateLegacyDatabaseOptions = {}
+): boolean {
   const targetDbPath = getDatabasePath(userDataDir);
   if (existsSync(targetDbPath)) {
     return false;
@@ -59,29 +66,30 @@ export function migrateLegacyDatabaseIfNeeded(userDataDir: string): boolean {
 
   mkdirSync(userDataDir, { recursive: true });
 
+  const copyFile = options.copyFile ?? ((src: string, dest: string) => copyFileSync(src, dest));
   const tempTargetPath = `${targetDbPath}.migrating`;
-  const copiedSidecars: string[] = [];
+  const removeTargetArtifacts = (): void => {
+    rmSync(tempTargetPath, { force: true });
+    for (const suffix of SQLITE_SIDECAR_SUFFIXES) {
+      rmSync(`${targetDbPath}${suffix}`, { force: true });
+    }
+  };
 
   try {
-    rmSync(tempTargetPath, { force: true });
-    copyFileSync(legacyDbPath, tempTargetPath);
+    removeTargetArtifacts();
+    copyFile(legacyDbPath, tempTargetPath);
 
     for (const suffix of SQLITE_SIDECAR_SUFFIXES) {
       const legacySidecar = `${legacyDbPath}${suffix}`;
       if (existsSync(legacySidecar)) {
-        const targetSidecar = `${targetDbPath}${suffix}`;
-        copyFileSync(legacySidecar, targetSidecar);
-        copiedSidecars.push(targetSidecar);
+        copyFile(legacySidecar, `${targetDbPath}${suffix}`);
       }
     }
 
     renameSync(tempTargetPath, targetDbPath);
     return true;
   } catch (error) {
-    rmSync(tempTargetPath, { force: true });
-    for (const sidecar of copiedSidecars) {
-      rmSync(sidecar, { force: true });
-    }
+    removeTargetArtifacts();
     throw error;
   }
 }

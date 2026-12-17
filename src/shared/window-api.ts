@@ -37,6 +37,7 @@ import type {
   UpdateMockExamInput,
   UpdatePlanInput,
   UpdateSessionInput,
+  UpdateState,
   UpdateSubjectInput,
   UpdateTimerTargetInput,
   UpdateTopicInput
@@ -121,5 +122,13 @@ export interface WindowApi {
     createCard(input: CreateFlashcardInput): Promise<Result<Flashcard>>;
     updateCard(cardId: number, patch: UpdateFlashcardInput): Promise<Result<Flashcard>>;
     deleteCard(cardId: number): Promise<Result<void>>;
+  };
+  updater: {
+    getState(): Promise<Result<UpdateState>>;
+    check(): Promise<Result<UpdateState>>;
+    install(): Promise<Result<UpdateState>>;
+    openRelease(): Promise<Result<void>>;
+    showDownload(): Promise<Result<void>>;
+    onStateChange(listener: (state: UpdateState) => void): () => void;
   };
 }

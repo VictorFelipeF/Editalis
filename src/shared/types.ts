@@ -551,3 +551,31 @@ export interface UpdateFlashcardInput {
   front?: string;
   back?: string;
 }
+
+export type UpdateStatus =
+  | 'unsupported'
+  | 'idle'
+  | 'checking'
+  | 'up_to_date'
+  | 'available'
+  | 'downloading'
+  | 'installing'
+  | 'error';
+
+export type UpdateErrorStage = 'check' | 'download' | 'install';
+
+export interface UpdateState {
+  status: UpdateStatus;
+  currentVersion: string;
+  availableVersion: string | null;
+  progressPercent: number | null;
+  downloadedBytes: number | null;
+  totalBytes: number | null;
+  releaseUrl: string | null;
+  downloadedFilePath: string | null;
+  lastCheckedAt: string | null;
+  noticeMessage: string | null;
+  errorMessage: string | null;
+  errorStage: UpdateErrorStage | null;
+  checkOrigin: 'auto' | 'manual' | null;
+}

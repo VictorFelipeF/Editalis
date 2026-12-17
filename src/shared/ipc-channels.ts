@@ -63,7 +63,19 @@ export const IPC_CHANNELS = {
   FLASHCARDS_LIST_CARDS: 'flashcards:listCards',
   FLASHCARDS_CREATE_CARD: 'flashcards:createCard',
   FLASHCARDS_UPDATE_CARD: 'flashcards:updateCard',
-  FLASHCARDS_DELETE_CARD: 'flashcards:deleteCard'
+  FLASHCARDS_DELETE_CARD: 'flashcards:deleteCard',
+
+  UPDATER_GET_STATE: 'updater:getState',
+  UPDATER_CHECK: 'updater:check',
+  UPDATER_INSTALL: 'updater:install',
+  UPDATER_OPEN_RELEASE: 'updater:openRelease',
+  UPDATER_SHOW_DOWNLOAD: 'updater:showDownload'
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
+
+export const IPC_EVENTS = {
+  UPDATER_STATE_CHANGED: 'updater:stateChanged'
+} as const;
+
+export type IpcEvent = (typeof IPC_EVENTS)[keyof typeof IPC_EVENTS];

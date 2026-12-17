@@ -179,16 +179,13 @@ describe('release workflow and electron-builder publish configuration', () => {
     expect(readme).toContain('.deb');
   });
 
-  it('keeps release artifacts free of personal emails and internal references', () => {
-    const privateBackupRepo = ['Editalis', 'private'].join('-');
-    const internalArtifactsDir = ['.', 'superpowers'].join('');
-
+  it('keeps release artifacts free of personal emails and non-public paths', () => {
     for (const filePath of [BUILDER_CONFIG_PATH, WORKFLOW_PATH, README_PATH]) {
       expect(existsSync(filePath)).toBe(true);
       const content = readFileSync(filePath, 'utf8');
       expect(content).not.toMatch(/@gmail\.com/i);
-      expect(content).not.toContain(privateBackupRepo);
-      expect(content).not.toContain(internalArtifactsDir);
+      expect(content).not.toMatch(/\/home\/[a-z0-9._-]+/i);
+      expect(content).not.toContain('docs/');
     }
   });
 });

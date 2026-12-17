@@ -420,9 +420,6 @@ export function createUpdaterService(deps: UpdaterDependencies): UpdaterControll
       return false;
     }
 
-    await mkdir(updatesDir, { recursive: true, mode: UPDATES_DIR_MODE });
-    await chmod(updatesDir, UPDATES_DIR_MODE);
-
     const initialTotal = manifest.size;
     setState({
       status: 'downloading',
@@ -444,6 +441,8 @@ export function createUpdaterService(deps: UpdaterDependencies): UpdaterControll
     let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
 
     try {
+      await mkdir(updatesDir, { recursive: true, mode: UPDATES_DIR_MODE });
+      await chmod(updatesDir, UPDATES_DIR_MODE);
       await rm(partPath, { force: true });
 
       const response = await raceWithAbortTimeout(
@@ -670,13 +669,17 @@ export function createUpdaterService(deps: UpdaterDependencies): UpdaterControll
 
   async function relaunchUpdatedBinary(): Promise<void> {
     const launchDetachedFallback = (): void => {
-      const fallback = spawnImpl(deps.execPath, [], {
-        detached: true,
-        stdio: 'ignore',
-        shell: false
-      });
-      fallback.on?.('error', () => {});
-      fallback.unref?.();
+      try {
+        const fallback = spawnImpl(deps.execPath, [], {
+          detached: true,
+          stdio: 'ignore',
+          shell: false
+        });
+        fallback.on?.('error', () => {});
+        fallback.unref?.();
+      } catch {
+        // Best-effort relaunch fallback; ensure quitApp still executes cleanly.
+      }
     };
 
     const systemdSucceeded = await new Promise<boolean>((resolveLaunch) => {
@@ -741,7 +744,7 @@ export function createUpdaterService(deps: UpdaterDependencies): UpdaterControll
     },
 
     async cleanupStaleUpdates(): Promise<void> {
-      if (disposed) {
+      if (disposed || isBusy()) {
         return;
       }
       let entries;

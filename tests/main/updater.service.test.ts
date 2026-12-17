@@ -1077,4 +1077,141 @@ describe('updater.service', () => {
     expect(fallbackProcs[0].unref).toHaveBeenCalledTimes(1);
     expect(quitApp).toHaveBeenCalledTimes(1);
   });
+
+  it('transitions to download error when updatesDir creation fails instead of throwing unhandled rejection', async () => {
+    const artifact = createFakeDeb('mkdir-failure-deb');
+    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
+
+    const fetchImpl = vi.fn(async (url: string | URL | Request) =>
+      String(url).endsWith('latest-linux.yml')
+        ? new Response(yaml, { status: 200 })
+        : createChunkedResponse([artifact.buffer])
+    );
+    const spawnImpl = vi.fn();
+
+    const userDataDir = createTempUserData();
+    // Place a regular file at `updates` so mkdir/chmod inside downloadDebArtifact fails with EEXIST/ENOTDIR
+    writeFileSync(join(userDataDir, 'updates'), 'blocking-file');
+
+    const { controller } = createService({
+      userDataDir,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      spawnImpl: spawnImpl as unknown as UpdaterSpawnFn
+    });
+
+    await controller.checkForUpdates('auto');
+    const errState = await controller.installAndRestart();
+
+    expect(errState.status).toBe('error');
+    expect(errState.errorStage).toBe('download');
+    expect(errState.availableVersion).toBe('1.0.1');
+    expect(errState.releaseUrl).toBe(
+      'https://github.com/VictorFelipeF/Editalis/releases/tag/v1.0.1'
+    );
+    expect(spawnImpl).not.toHaveBeenCalled();
+  });
+
+  it('still calls quitApp when detached fallback spawn throws synchronously', async () => {
+    const artifact = createFakeDeb('fallback-throw-deb');
+    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
+
+    const fetchImpl = vi.fn(async (url: string | URL | Request) =>
+      String(url).endsWith('latest-linux.yml')
+        ? new Response(yaml, { status: 200 })
+        : createChunkedResponse([artifact.buffer])
+    );
+
+    const spawnImpl: UpdaterSpawnFn = vi.fn((command) => {
+      if (command === '/opt/monitor-de-estudos/monitor-de-estudos') {
+        throw Object.assign(new Error('spawn EACCES'), { code: 'EACCES' });
+      }
+      const child = new FakeChildProcess();
+      queueMicrotask(() => {
+        if (command === 'pkexec') {
+          child.emit('close', 0, null);
+        } else if (command === 'systemd-run') {
+          child.emit('error', Object.assign(new Error('spawn systemd-run ENOENT'), { code: 'ENOENT' }));
+        }
+      });
+      return child;
+    });
+
+    const { controller, onBeforeRelaunch, quitApp } = createService({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      spawnImpl
+    });
+
+    await controller.checkForUpdates('auto');
+    await expect(controller.installAndRestart()).resolves.toMatchObject({
+      status: 'installing'
+    });
+
+    expect(onBeforeRelaunch).toHaveBeenCalledTimes(1);
+    expect(quitApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('cleanupStaleUpdates is a no-op while downloading so in-flight .part files are preserved', async () => {
+    const chunk1 = Buffer.from('in-flight-chunk-1-');
+    const chunk2 = Buffer.from('in-flight-chunk-2');
+    const artifact = createFakeDeb(Buffer.concat([chunk1, chunk2]));
+    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
+
+    let releaseSecondChunk!: () => void;
+    const secondChunkGate = new Promise<void>((resolve) => {
+      releaseSecondChunk = resolve;
+    });
+    let firstChunkEnqueued = false;
+
+    const controlledStream = new ReadableStream<Uint8Array>({
+      async pull(streamCtrl) {
+        if (!firstChunkEnqueued) {
+          firstChunkEnqueued = true;
+          streamCtrl.enqueue(chunk1);
+          return;
+        }
+        await secondChunkGate;
+        streamCtrl.enqueue(chunk2);
+        streamCtrl.close();
+      }
+    });
+
+    const fetchImpl = vi.fn(async (url: string | URL | Request) =>
+      String(url).endsWith('latest-linux.yml')
+        ? new Response(yaml, { status: 200 })
+        : new Response(controlledStream, { status: 200 })
+    );
+
+    const spawnImpl: UpdaterSpawnFn = vi.fn(() => {
+      const child = new FakeChildProcess();
+      queueMicrotask(() => child.emit('close', 0, null));
+      return child;
+    });
+
+    const { controller, userDataDir, quitApp } = createService({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      spawnImpl
+    });
+
+    await controller.checkForUpdates('auto');
+    const partPath = join(userDataDir, 'updates', `${filename}.part`);
+
+    const installPromise = controller.installAndRestart();
+    await vi.waitFor(() => {
+      expect(controller.getState().status).toBe('downloading');
+      expect(existsSync(partPath)).toBe(true);
+    });
+
+    await controller.cleanupStaleUpdates();
+    expect(existsSync(partPath)).toBe(true);
+
+    releaseSecondChunk();
+    await installPromise;
+
+    expect(existsSync(partPath)).toBe(false);
+    expect(existsSync(join(userDataDir, 'updates', filename))).toBe(true);
+    expect(quitApp).toHaveBeenCalledTimes(1);
+  });
 });

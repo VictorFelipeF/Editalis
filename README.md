@@ -27,6 +27,18 @@ O Editalis funciona **100% offline**, sem criação de conta nem envio de dados 
 ~/.config/monitor-de-estudos/monitor-de-estudos.db
 ```
 
+## Instalação e Atualizações Automáticas
+
+Para instalar o Editalis no **Ubuntu/Debian (`x64`)** sem terminal nem compilação:
+
+1. Baixe o pacote `.deb` mais recente em [GitHub Releases](https://github.com/VictorFelipeF/Editalis/releases/latest).
+2. Abra o arquivo `.deb` pelo instalador gráfico do sistema para concluir a instalação.
+
+Na versão instalada (`.deb`), o Editalis verifica automaticamente ao abrir se há uma versão mais nova nas GitHub Releases (consultando apenas o manifesto leve `latest-linux.yml`, sem download em segundo plano). Quando houver atualização disponível:
+
+- O botão focal **Instalar vX.Y.Z e reiniciar** aparece no topo da tela ao lado do plano de estudo ativo, e o card **Atualizações do aplicativo** fica acessível em **Configurações**.
+- Ao clicar em **Instalar e reiniciar** (ou **Instalar vX.Y.Z e reiniciar**), o aplicativo baixa o `.deb`, valida a integridade `SHA-512`, solicita sua senha do sistema via janela gráfica (`pkexec`), aplica a atualização e reinicia preservando todo o histórico no SQLite.
+
 ## Tecnologias
 
 - **Desktop:** Electron, `electron-vite`, `electron-builder` (`.deb` para Linux `x64`)

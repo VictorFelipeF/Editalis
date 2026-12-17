@@ -34,3 +34,7 @@ deb:
   packageName: monitor-de-estudos
   packageCategory: education
   artifactName: ${name}_${version}_${arch}.${ext}
+publish:
+  provider: github
+  owner: VictorFelipeF
+  repo: Editalis

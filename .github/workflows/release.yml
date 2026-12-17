@@ -1,0 +1,151 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Incremento semver da versão (patch, minor ou major)
+        type: choice
+        required: true
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish .deb release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate workflow_dispatch branch and bump input
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          if [ "$GITHUB_REF_NAME" != "main" ] || [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Erro: workflow_dispatch só pode ser executado na branch main (atual: $GITHUB_REF_NAME)." >&2
+            exit 1
+          fi
+          case "$BUMP" in
+            patch|minor|major) ;;
+            *)
+              echo "Erro: tipo de incremento inválido '$BUMP'. Use patch, minor ou major." >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Validate pushed tag format
+        if: github.event_name == 'push'
+        run: |
+          if ! printf '%s\n' "$GITHUB_REF_NAME" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "Erro: tag '$GITHUB_REF_NAME' deve seguir o formato semver estável vX.Y.Z." >&2
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Verify pushed tag matches package.json version
+        if: github.event_name == 'push'
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "Erro: a tag v${TAG_VERSION} não corresponde à versão '${PKG_VERSION}' em package.json." >&2
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests, typecheck, and build
+        run: npm test && npm run typecheck && npm run build
+
+      - name: Bump version, commit, tag, and push to main
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          case "$BUMP" in
+            patch|minor|major) ;;
+            *)
+              echo "Erro: tipo de incremento inválido '$BUMP'." >&2
+              exit 1
+              ;;
+          esac
+          git config user.name "Victor Felipe"
+          git config user.email "162606773+VictorFelipeF@users.noreply.github.com"
+          npm version "$BUMP" --no-git-tag-version
+          VERSION="$(node -p "require('./package.json').version")"
+          if ! printf '%s\n' "$VERSION" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "Erro: versão gerada inválida '$VERSION'." >&2
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; then
+            echo "Erro: a tag v${VERSION} já existe." >&2
+            exit 1
+          fi
+          git add package.json package-lock.json
+          git commit -m "chore(release): v${VERSION}"
+          git tag -a "v${VERSION}" -m "Editalis v${VERSION}"
+          git push origin HEAD:main --follow-tags
+
+      - name: Build .deb package and verify release artifacts
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          npm run dist:deb -- --publish never
+          DEB_FILE="dist/monitor-de-estudos_${VERSION}_amd64.deb"
+          MANIFEST_FILE="dist/latest-linux.yml"
+          if [ ! -f "$DEB_FILE" ]; then
+            echo "Erro: pacote esperado não encontrado em $DEB_FILE." >&2
+            exit 1
+          fi
+          if [ ! -f "$MANIFEST_FILE" ]; then
+            echo "Erro: manifesto esperado não encontrado em $MANIFEST_FILE." >&2
+            exit 1
+          fi
+          if ! grep -Fq "monitor-de-estudos_${VERSION}_amd64.deb" "$MANIFEST_FILE"; then
+            echo "Erro: $MANIFEST_FILE não referencia monitor-de-estudos_${VERSION}_amd64.deb." >&2
+            exit 1
+          fi
+          if ! grep -Fq "version: ${VERSION}" "$MANIFEST_FILE"; then
+            echo "Erro: $MANIFEST_FILE não declara version: ${VERSION}." >&2
+            exit 1
+          fi
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          TAG="v${VERSION}"
+          DEB_FILE="dist/monitor-de-estudos_${VERSION}_amd64.deb"
+          MANIFEST_FILE="dist/latest-linux.yml"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} já existe; evitando criação duplicada."
+            exit 0
+          fi
+          gh release create "$TAG" "$DEB_FILE" "$MANIFEST_FILE" \
+            --title "Editalis v${VERSION}" \
+            --generate-notes

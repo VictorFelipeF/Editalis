@@ -3,23 +3,30 @@ import {
   Archive,
   ArchiveRestore,
   Check,
+  Download,
+  ExternalLink,
+  FolderOpen,
   Monitor,
   Moon,
   Pencil,
   Plus,
+  RefreshCw,
   RotateCcw,
   Sun,
   X
 } from 'lucide-react';
-import type { StudyPlan, ThemeMode } from '@shared/types';
+import type { StudyPlan, ThemeMode, UpdateState } from '@shared/types';
 import { api } from '@renderer/api/client';
 import { useAppStore } from '@renderer/stores/app.store';
+import { useTimerStore } from '@renderer/stores/timer.store';
+import { useUpdaterStore } from '@renderer/stores/updater.store';
 import {
   AlertBanner,
   Badge,
   Button,
   Card,
   HoursMinutesInput,
+  ProgressBar,
   cn,
   formatMinutesShort,
   inputClassName,
@@ -69,6 +76,253 @@ function parsePositiveIntInRange(
 
 function sameNumberArray(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((val, idx) => val === b[idx]);
+}
+
+const LAST_CHECKED_FORMATTER = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit'
+});
+
+const TIMER_UPDATE_NOTE =
+  'Cronômetro ativo — seu tempo já está salvo e será retomado ao reabrir.';
+
+function formatLastCheckedAt(lastCheckedAt: string | null): string | null {
+  if (!lastCheckedAt) {
+    return null;
+  }
+  const parsed = new Date(lastCheckedAt);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return LAST_CHECKED_FORMATTER.format(parsed);
+}
+
+function formatUpdateBytes(bytes: number | null): string | null {
+  if (bytes === null || !Number.isFinite(bytes) || bytes < 0) {
+    return null;
+  }
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${Math.round(bytes / 1024)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
+
+function formatDownloadProgressBytes(
+  downloadedBytes: number | null,
+  totalBytes: number | null
+): string | null {
+  const downloadedLabel = formatUpdateBytes(downloadedBytes);
+  if (!downloadedLabel) {
+    return null;
+  }
+  const totalLabel = formatUpdateBytes(totalBytes);
+  return totalLabel ? `${downloadedLabel} / ${totalLabel}` : downloadedLabel;
+}
+
+function getUpdateStatusDescription(state: UpdateState): string {
+  const versionTag = state.availableVersion !== null ? `v${state.availableVersion}` : null;
+
+  switch (state.status) {
+    case 'unsupported':
+      return 'Atualizações automáticas ficam ativas no aplicativo instalado (.deb).';
+    case 'idle':
+      return 'Nenhuma verificação realizada ainda.';
+    case 'checking':
+      return 'Verificando atualizações...';
+    case 'up_to_date':
+      return 'Você está na versão mais recente.';
+    case 'available':
+      return versionTag
+        ? `Nova versão ${versionTag} disponível para instalação.`
+        : 'Nova versão disponível para instalação.';
+    case 'downloading':
+      return versionTag ? `Baixando ${versionTag}...` : 'Baixando atualização...';
+    case 'installing':
+      return versionTag
+        ? `Aguardando autorização do sistema e instalando ${versionTag}...`
+        : 'Aguardando autorização do sistema e instalando...';
+    case 'error':
+      return state.errorMessage && state.errorMessage.trim().length > 0
+        ? state.errorMessage
+        : 'Não foi possível concluir a atualização do aplicativo.';
+  }
+}
+
+/**
+ * Application update status card rendered in Settings with manual check,
+ * download progress, one-click installation, and error recovery actions.
+ */
+function AppUpdatesCard() {
+  const updaterState = useUpdaterStore((state) => state.state);
+  const checkForUpdates = useUpdaterStore((state) => state.checkForUpdates);
+  const installAndRestart = useUpdaterStore((state) => state.installAndRestart);
+  const openRelease = useUpdaterStore((state) => state.openRelease);
+  const showDownload = useUpdaterStore((state) => state.showDownload);
+  const timer = useTimerStore((state) => state.timer);
+
+  const {
+    status,
+    availableVersion,
+    progressPercent,
+    downloadedBytes,
+    totalBytes,
+    releaseUrl,
+    downloadedFilePath,
+    lastCheckedAt,
+    noticeMessage,
+    errorStage
+  } = updaterState;
+
+  const isInstallingOrDownloading = status === 'downloading' || status === 'installing';
+  const isBusy = status === 'checking' || isInstallingOrDownloading;
+  const isActionableUpdate =
+    status === 'available' || status === 'downloading' || status === 'installing';
+  const canRetryInstall = errorStage !== 'check' && availableVersion !== null;
+
+  const statusText = getUpdateStatusDescription(updaterState);
+  const formattedLastChecked =
+    status !== 'unsupported' ? formatLastCheckedAt(lastCheckedAt) : null;
+  const formattedDownloadBytes =
+    status === 'downloading' ? formatDownloadProgressBytes(downloadedBytes, totalBytes) : null;
+  const roundedProgress =
+    progressPercent !== null ? Math.min(100, Math.max(0, Math.round(progressPercent))) : null;
+  const installLabel =
+    availableVersion !== null ? `Instalar v${availableVersion} e reiniciar` : 'Instalar e reiniciar';
+  const showTimerReassurance =
+    timer !== null && (isActionableUpdate || (status === 'error' && canRetryInstall));
+
+  return (
+    <Card
+      title="Atualizações do aplicativo"
+      subtitle="Verifica automaticamente novas versões no GitHub ao abrir o Editalis."
+      action={
+        <Badge variant="neutral" className="font-mono tabular-nums">
+          v{updaterState.currentVersion}
+        </Badge>
+      }
+    >
+      <div className="space-y-4">
+        <div className="space-y-2">
+          {status === 'error' ? (
+            <AlertBanner variant="danger">{statusText}</AlertBanner>
+          ) : (
+            <div role="status" aria-live={status === 'downloading' ? 'off' : 'polite'}>
+              {status === 'downloading' ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="max-w-prose text-sm leading-relaxed text-text-primary tabular-nums">
+                      {statusText}
+                    </p>
+                    <div className="flex items-center gap-2 text-xs font-medium text-text-muted tabular-nums">
+                      {formattedDownloadBytes !== null && <span>{formattedDownloadBytes}</span>}
+                      <span className="text-text-primary">
+                        {roundedProgress !== null ? `${roundedProgress}%` : '...'}
+                      </span>
+                    </div>
+                  </div>
+                  <ProgressBar value={progressPercent ?? 0} size="md" label={statusText} />
+                </div>
+              ) : (
+                <p
+                  className={cn(
+                    'max-w-prose text-sm leading-relaxed tabular-nums',
+                    status === 'unsupported' ? 'text-text-muted' : 'text-text-primary'
+                  )}
+                >
+                  {statusText}
+                </p>
+              )}
+            </div>
+          )}
+
+          {formattedLastChecked !== null && (
+            <p className="text-xs leading-relaxed text-text-muted tabular-nums">
+              Última verificação: {formattedLastChecked}
+            </p>
+          )}
+        </div>
+
+        {noticeMessage !== null && status !== 'error' && (
+          <AlertBanner variant="warning" role="status">
+            {noticeMessage}
+          </AlertBanner>
+        )}
+
+        {showTimerReassurance && (
+          <AlertBanner variant="info" role="status">
+            {TIMER_UPDATE_NOTE}
+          </AlertBanner>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {releaseUrl !== null && (
+              <Button variant="ghost" onClick={() => void openRelease()}>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{status === 'error' ? 'Ver no GitHub' : 'Ver notas da versão'}</span>
+              </Button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {status === 'error' ? (
+              <>
+                {downloadedFilePath !== null && (
+                  <Button variant="secondary" onClick={() => void showDownload()}>
+                    <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Abrir pasta do instalador</span>
+                  </Button>
+                )}
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    void (canRetryInstall ? installAndRestart() : checkForUpdates())
+                  }
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Tentar novamente</span>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="secondary"
+                  loading={status === 'checking'}
+                  disabled={status === 'unsupported' || isBusy}
+                  onClick={() => void checkForUpdates()}
+                >
+                  {status !== 'checking' && (
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>Verificar atualizações</span>
+                </Button>
+
+                {isActionableUpdate && (
+                  <Button
+                    variant="highlight"
+                    loading={isInstallingOrDownloading}
+                    className="tabular-nums"
+                    onClick={() => void installAndRestart()}
+                  >
+                    {status === 'available' && (
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{installLabel}</span>
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
 }
 
 /**
@@ -895,6 +1149,9 @@ export function SettingsPage() {
           </ul>
         )}
       </Card>
+
+      {/* Application auto-updates */}
+      <AppUpdatesCard />
 
       <PlanModal
         open={planModalOpen}

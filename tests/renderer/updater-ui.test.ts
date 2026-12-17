@@ -17,6 +17,7 @@ const PLAN_HEADER_ACTIONS_PATH = resolve(
 const SIDEBAR_PATH = resolve(REPO_ROOT, 'src/renderer/components/layout/Sidebar.tsx');
 const APP_PATH = resolve(REPO_ROOT, 'src/renderer/App.tsx');
 const FLASHCARDS_PAGE_PATH = resolve(REPO_ROOT, 'src/renderer/pages/FlashcardsPage.tsx');
+const SETTINGS_PAGE_PATH = resolve(REPO_ROOT, 'src/renderer/pages/SettingsPage.tsx');
 const PLAN_PAGE_FILES = [
   'TodayPage.tsx',
   'SyllabusPage.tsx',
@@ -391,5 +392,108 @@ describe('updater UI static integration contracts', () => {
     expect(css).toContain('--tw-numeric-spacing: tabular-nums');
     expect(css).toContain('background-color: var(--highlight-vivid)');
     expect(css).toContain('border-radius: var(--radius-full)');
+  });
+
+  it('renders the Atualizações do aplicativo card in SettingsPage.tsx after Planos de estudo covering all UpdateStatus states', () => {
+    const settingsSrc = readFileSync(SETTINGS_PAGE_PATH, 'utf-8');
+
+    expect(settingsSrc).toContain("from '@renderer/stores/updater.store'");
+    expect(settingsSrc).toContain("from '@renderer/stores/timer.store'");
+    expect(settingsSrc).toContain('useUpdaterStore');
+    expect(settingsSrc).toContain('useTimerStore');
+    expect(settingsSrc).toContain('ProgressBar');
+    expect(settingsSrc).toContain('checkForUpdates');
+    expect(settingsSrc).toContain('installAndRestart');
+    expect(settingsSrc).toContain('openRelease');
+    expect(settingsSrc).toContain('showDownload');
+
+    expect(settingsSrc).toContain('title="Atualizações do aplicativo"');
+    const plansCardIdx = settingsSrc.indexOf('title="Planos de estudo"');
+    const updatesCardUsageIdx = settingsSrc.indexOf('<AppUpdatesCard />');
+    const planModalIdx = settingsSrc.indexOf('<PlanModal');
+    expect(plansCardIdx).toBeGreaterThan(-1);
+    expect(updatesCardUsageIdx).toBeGreaterThan(plansCardIdx);
+    expect(planModalIdx).toBeGreaterThan(updatesCardUsageIdx);
+
+    expect(settingsSrc).toContain(
+      'subtitle="Verifica automaticamente novas versões no GitHub ao abrir o Editalis."'
+    );
+    expect(settingsSrc).toContain('<Badge variant="neutral" className="font-mono tabular-nums">');
+    expect(settingsSrc).toContain('v{updaterState.currentVersion}');
+
+    // All UpdateStatus messages and controls
+    expect(settingsSrc).toContain(
+      'Atualizações automáticas ficam ativas no aplicativo instalado (.deb).'
+    );
+    expect(settingsSrc).toContain('Nenhuma verificação realizada ainda.');
+    expect(settingsSrc).toContain('Verificando atualizações...');
+    expect(settingsSrc).toContain('Você está na versão mais recente.');
+    expect(settingsSrc).toContain('disponível para instalação.');
+    expect(settingsSrc).toContain('Baixando');
+    expect(settingsSrc).toContain('<ProgressBar');
+    expect(settingsSrc).toContain('Aguardando autorização do sistema e instalando');
+    expect(settingsSrc).toContain(
+      'Cronômetro ativo — seu tempo já está salvo e será retomado ao reabrir.'
+    );
+    expect(settingsSrc).toContain('noticeMessage');
+    expect(settingsSrc).toContain("Intl.DateTimeFormat('pt-BR'");
+    expect(settingsSrc).toContain('lastCheckedAt');
+
+    // Actions across idle/checking/available/downloading/installing/error
+    expect(settingsSrc).toContain('Verificar atualizações');
+    expect(settingsSrc).toContain('variant="highlight"');
+    expect(settingsSrc).toContain('Instalar');
+    expect(settingsSrc).toContain('e reiniciar');
+    expect(settingsSrc).toContain('Ver notas da versão');
+    expect(settingsSrc).toContain('variant="ghost"');
+    expect(settingsSrc).toContain('<AlertBanner variant="danger">');
+    expect(settingsSrc).toContain('Tentar novamente');
+    expect(settingsSrc).toContain("errorStage !== 'check'");
+    expect(settingsSrc).toContain('availableVersion !== null');
+    expect(settingsSrc).toContain('Abrir pasta do instalador');
+    expect(settingsSrc).toContain('Ver no GitHub');
+    expect(settingsSrc).toContain('downloadedFilePath');
+    expect(settingsSrc).toContain('releaseUrl');
+
+    // 60-30-10 discipline: zero raw hex colors and tabular-nums alignment
+    expect(settingsSrc).not.toMatch(/#[0-9a-f]{3,8}/i);
+    expect(settingsSrc).toContain('tabular-nums');
+  });
+
+  it('compiles all Tailwind utility classes used by the SettingsPage updates card', async () => {
+    const tailwindThemeCss = readFileSync(
+      resolve(REPO_ROOT, 'node_modules/tailwindcss/theme.css'),
+      'utf-8'
+    );
+    const tokensCss = readFileSync(resolve(REPO_ROOT, 'src/renderer/styles/tokens.css'), 'utf-8');
+    const compiler = await compile(`${tailwindThemeCss}\n${tokensCss}\n@tailwind utilities;`);
+    const css = compiler.build([
+      'font-mono',
+      'tabular-nums',
+      'space-y-4',
+      'space-y-2',
+      'space-y-1',
+      'border-t',
+      'border-border-subtle',
+      'pt-4',
+      'flex',
+      'flex-wrap',
+      'items-center',
+      'justify-between',
+      'gap-2',
+      'gap-3',
+      'max-w-prose',
+      'text-sm',
+      'text-xs',
+      'font-medium',
+      'leading-relaxed',
+      'text-text-primary',
+      'text-text-muted'
+    ]);
+
+    expect(css).toContain('font-family: var(--font-mono)');
+    expect(css).toContain('--tw-numeric-spacing: tabular-nums');
+    expect(css).toContain('border-color: var(--color-border-subtle)');
+    expect(css).toContain('color: var(--color-text-muted)');
   });
 });

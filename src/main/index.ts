@@ -7,6 +7,7 @@ import {
   buildMainWindowOptions,
   disableApplicationMenu,
   getDatabasePath,
+  migrateLegacyDatabaseIfNeeded,
   removeWindowMenuBar,
   resolveAppIconPath
 } from './app-config';
@@ -64,7 +65,9 @@ function registerProductionCsp(): void {
 }
 
 function initDatabase(): DatabaseSync {
-  const dbPath = getDatabasePath(app.getPath('userData'));
+  const userDataDir = app.getPath('userData');
+  migrateLegacyDatabaseIfNeeded(userDataDir);
+  const dbPath = getDatabasePath(userDataDir);
   const database = openDatabase(dbPath);
   runMigrations(database);
   return database;

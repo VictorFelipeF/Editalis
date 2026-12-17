@@ -1,11 +1,14 @@
-import { existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import type { BrowserWindowConstructorOptions } from 'electron';
 
-export const APP_INTERNAL_NAME = 'monitor-de-estudos';
+export const APP_INTERNAL_NAME = 'editalis';
+export const LEGACY_APP_INTERNAL_NAME = 'monitor-de-estudos';
 export const APP_DISPLAY_NAME = 'Editalis';
 
-const DATABASE_FILENAME = 'monitor-de-estudos.db';
+const DATABASE_FILENAME = 'editalis.db';
+const LEGACY_DATABASE_FILENAME = 'monitor-de-estudos.db';
+const SQLITE_SIDECAR_SUFFIXES = ['-wal', '-shm'] as const;
 const PACKAGED_ICON_FILENAME = 'icon.png';
 const DEV_ICON_RELATIVE_PATH = '../../build/icons/512x512.png';
 
@@ -31,6 +34,56 @@ export interface WindowMenuController {
 
 export function getDatabasePath(userDataDir: string): string {
   return join(userDataDir, DATABASE_FILENAME);
+}
+
+/**
+ * Copies the legacy `monitor-de-estudos.db` (and any SQLite WAL/SHM sidecars) into the new
+ * `editalis` userData directory on first launch after the rename, preserving the legacy
+ * directory untouched as a backup and never overwriting an existing `editalis.db`.
+ */
+export function migrateLegacyDatabaseIfNeeded(userDataDir: string): boolean {
+  const targetDbPath = getDatabasePath(userDataDir);
+  if (existsSync(targetDbPath)) {
+    return false;
+  }
+
+  const legacyDir = join(dirname(userDataDir), LEGACY_APP_INTERNAL_NAME);
+  if (resolve(legacyDir) === resolve(userDataDir)) {
+    return false;
+  }
+
+  const legacyDbPath = join(legacyDir, LEGACY_DATABASE_FILENAME);
+  if (!existsSync(legacyDbPath)) {
+    return false;
+  }
+
+  mkdirSync(userDataDir, { recursive: true });
+
+  const tempTargetPath = `${targetDbPath}.migrating`;
+  const copiedSidecars: string[] = [];
+
+  try {
+    rmSync(tempTargetPath, { force: true });
+    copyFileSync(legacyDbPath, tempTargetPath);
+
+    for (const suffix of SQLITE_SIDECAR_SUFFIXES) {
+      const legacySidecar = `${legacyDbPath}${suffix}`;
+      if (existsSync(legacySidecar)) {
+        const targetSidecar = `${targetDbPath}${suffix}`;
+        copyFileSync(legacySidecar, targetSidecar);
+        copiedSidecars.push(targetSidecar);
+      }
+    }
+
+    renameSync(tempTargetPath, targetDbPath);
+    return true;
+  } catch (error) {
+    rmSync(tempTargetPath, { force: true });
+    for (const sidecar of copiedSidecars) {
+      rmSync(sidecar, { force: true });
+    }
+    throw error;
+  }
 }
 
 export function resolveAppIconPath(options: ResolveAppIconOptions): string | undefined {

@@ -1,4 +1,5 @@
-export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'monitor-de-estudos:sidebar-collapsed';
+export const SIDEBAR_COLLAPSED_STORAGE_KEY = 'editalis:sidebar-collapsed';
+export const LEGACY_SIDEBAR_COLLAPSED_STORAGE_KEY = 'monitor-de-estudos:sidebar-collapsed';
 
 export interface StorageLike {
   getItem: (key: string) => string | null;
@@ -26,14 +27,19 @@ function getBrowserStorage(): StorageLike | null {
 }
 
 /**
- * Reads the persisted sidebar collapsed preference safely, defaulting to expanded (`false`).
+ * Reads the persisted sidebar collapsed preference safely, falling back to the legacy key
+ * when the new key has not been written yet and defaulting to expanded (`false`).
  */
 export function readSidebarCollapsed(storage: StorageLike | null = getBrowserStorage()): boolean {
   if (!storage) {
     return false;
   }
   try {
-    return storage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
+    const current = storage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY);
+    if (current !== null) {
+      return current === 'true';
+    }
+    return storage.getItem(LEGACY_SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
   } catch {
     return false;
   }

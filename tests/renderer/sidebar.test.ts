@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  LEGACY_SIDEBAR_COLLAPSED_STORAGE_KEY,
   SIDEBAR_COLLAPSED_STORAGE_KEY,
   readSidebarCollapsed,
   writeSidebarCollapsed,
@@ -19,6 +20,11 @@ function createMemoryStorage(initial: Record<string, string> = {}): StorageLike 
 }
 
 describe('sidebar collapse preference persistence', () => {
+  it('uses editalis storage key and preserves legacy fallback key', () => {
+    expect(SIDEBAR_COLLAPSED_STORAGE_KEY).toBe('editalis:sidebar-collapsed');
+    expect(LEGACY_SIDEBAR_COLLAPSED_STORAGE_KEY).toBe('monitor-de-estudos:sidebar-collapsed');
+  });
+
   it('defaults to expanded when storage is unavailable or empty', () => {
     expect(readSidebarCollapsed(null)).toBe(false);
     expect(readSidebarCollapsed(createMemoryStorage())).toBe(false);
@@ -28,6 +34,20 @@ describe('sidebar collapse preference persistence', () => {
     expect(readSidebarCollapsed(createMemoryStorage({ [SIDEBAR_COLLAPSED_STORAGE_KEY]: 'invalid' }))).toBe(
       false
     );
+  });
+
+  it('falls back to legacy key when new key is absent and prioritizes new key when both exist', () => {
+    expect(
+      readSidebarCollapsed(createMemoryStorage({ [LEGACY_SIDEBAR_COLLAPSED_STORAGE_KEY]: 'true' }))
+    ).toBe(true);
+    expect(
+      readSidebarCollapsed(
+        createMemoryStorage({
+          [LEGACY_SIDEBAR_COLLAPSED_STORAGE_KEY]: 'true',
+          [SIDEBAR_COLLAPSED_STORAGE_KEY]: 'false'
+        })
+      )
+    ).toBe(false);
   });
 
   it('persists and reads back collapsed and expanded states', () => {

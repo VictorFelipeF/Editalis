@@ -33,6 +33,7 @@ import {
   inputClassName
 } from '@renderer/components/ui';
 import { PageBanners } from '@renderer/components/layout/PageBanners';
+import { PlanHeaderActions } from '@renderer/components/layout/PlanHeaderActions';
 import { MockExamModal } from '@renderer/components/timer/MockExamModal';
 import { getChartTheme } from '@renderer/utils/chart-theme';
 import {
@@ -430,7 +431,7 @@ export function MockExamsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="accent">{activePlan.name}</Badge>
+          <PlanHeaderActions planName={activePlan.name} />
           <Button
             variant="secondary"
             size="sm"

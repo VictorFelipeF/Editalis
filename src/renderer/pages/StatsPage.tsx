@@ -57,6 +57,7 @@ import {
   inputClassName
 } from '@renderer/components/ui';
 import { PageBanners } from '@renderer/components/layout/PageBanners';
+import { PlanHeaderActions } from '@renderer/components/layout/PlanHeaderActions';
 import { SessionModal } from '@renderer/components/timer/SessionModal';
 import {
   getChartTheme,
@@ -1380,7 +1381,7 @@ export function StatsPage() {
           </p>
         </div>
 
-        <Badge variant="accent">{activePlan.name}</Badge>
+        <PlanHeaderActions planName={activePlan.name} />
       </header>
 
       <PageBanners

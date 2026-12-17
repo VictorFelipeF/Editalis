@@ -34,6 +34,7 @@ import {
   textareaClassName
 } from '@renderer/components/ui';
 import { PageBanners } from '@renderer/components/layout/PageBanners';
+import { PlanHeaderActions } from '@renderer/components/layout/PlanHeaderActions';
 import { formatDatePtBr, formatPercentPtBr, getErrorMessage } from '@renderer/utils/format';
 
 // Accessible 12-color swatch palette matching the backend defaults (kept local to renderer).
@@ -680,7 +681,7 @@ export function SyllabusPage() {
             Matérias, tópicos verticalizados e acompanhamento de conclusão.
           </p>
         </div>
-        <Badge variant="accent">{activePlan.name}</Badge>
+        <PlanHeaderActions planName={activePlan.name} />
       </header>
 
       {/* Plan-level Edital Progress */}

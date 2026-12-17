@@ -13,6 +13,10 @@ const STATS_PAGE_PATH = resolve(REPO_ROOT, 'src/renderer/pages/StatsPage.tsx');
 const MOCK_EXAMS_PAGE_PATH = resolve(REPO_ROOT, 'src/renderer/pages/MockExamsPage.tsx');
 const UI_INDEX_PATH = resolve(REPO_ROOT, 'src/renderer/components/ui/index.tsx');
 const SIDEBAR_PATH = resolve(REPO_ROOT, 'src/renderer/components/layout/Sidebar.tsx');
+const PLAN_HEADER_ACTIONS_PATH = resolve(
+  REPO_ROOT,
+  'src/renderer/components/layout/PlanHeaderActions.tsx'
+);
 const TIMER_PANEL_PATH = resolve(REPO_ROOT, 'src/renderer/components/timer/TimerPanel.tsx');
 const TODAY_PAGE_PATH = resolve(REPO_ROOT, 'src/renderer/pages/TodayPage.tsx');
 const REVIEWS_PAGE_PATH = resolve(REPO_ROOT, 'src/renderer/pages/ReviewsPage.tsx');
@@ -315,6 +319,23 @@ describe('disciplined 10% Solar Orange highlights across renderer pages', () => 
     expect(reviewsIdx).toBeGreaterThan(-1);
     expect(flashcardsIdx).toBeGreaterThan(reviewsIdx);
     expect(mockExamsIdx).toBeGreaterThan(flashcardsIdx);
+  });
+
+  it('uses highlight variant, tabular-nums, semantic tokens, and zero raw hex colors in PlanHeaderActions.tsx', () => {
+    const planHeaderSrc = readFileSync(PLAN_HEADER_ACTIONS_PATH, 'utf-8');
+    const uiSrc = readFileSync(UI_INDEX_PATH, 'utf-8');
+
+    expect(planHeaderSrc).toContain('variant="highlight"');
+    expect(planHeaderSrc).toContain('variant="accent"');
+    expect(planHeaderSrc).toContain('variant="danger"');
+    expect(planHeaderSrc).toContain('tabular-nums');
+    expect(planHeaderSrc).not.toMatch(/#[0-9a-f]{3,8}/i);
+
+    expect(uiSrc).toContain('var(--accent-border)');
+    expect(uiSrc).toContain('var(--accent-surface)');
+    expect(uiSrc).toContain('var(--accent-text)');
+    expect(uiSrc).toContain('var(--highlight)');
+    expect(uiSrc).toContain('var(--highlight-foreground)');
   });
 
   it('maintains clear light-mode segmented controls, elevated hover states, and matching difficulty tooltips', () => {

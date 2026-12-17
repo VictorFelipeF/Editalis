@@ -1,0 +1,395 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { compile } from 'tailwindcss';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Result, UpdateErrorStage, UpdateState, UpdateStatus } from '@shared/types';
+import type { WindowApi } from '@shared/window-api';
+import {
+  shouldShowGlobalUpdateError,
+  useUpdaterStore
+} from '../../src/renderer/stores/updater.store';
+
+const REPO_ROOT = resolve(import.meta.dirname, '../..');
+const PLAN_HEADER_ACTIONS_PATH = resolve(
+  REPO_ROOT,
+  'src/renderer/components/layout/PlanHeaderActions.tsx'
+);
+const SIDEBAR_PATH = resolve(REPO_ROOT, 'src/renderer/components/layout/Sidebar.tsx');
+const APP_PATH = resolve(REPO_ROOT, 'src/renderer/App.tsx');
+const FLASHCARDS_PAGE_PATH = resolve(REPO_ROOT, 'src/renderer/pages/FlashcardsPage.tsx');
+const PLAN_PAGE_FILES = [
+  'TodayPage.tsx',
+  'SyllabusPage.tsx',
+  'CyclePage.tsx',
+  'ReviewsPage.tsx',
+  'MockExamsPage.tsx',
+  'StatsPage.tsx'
+] as const;
+
+function makeUpdateState(overrides: Partial<UpdateState> = {}): UpdateState {
+  return {
+    status: 'idle',
+    currentVersion: '1.0.0',
+    availableVersion: null,
+    progressPercent: null,
+    downloadedBytes: null,
+    totalBytes: null,
+    releaseUrl: null,
+    downloadedFilePath: null,
+    lastCheckedAt: null,
+    noticeMessage: null,
+    errorMessage: null,
+    errorStage: null,
+    checkOrigin: null,
+    ...overrides
+  };
+}
+
+function ok<T>(data: T): Result<T> {
+  return { ok: true, data };
+}
+
+function fail(message: string): Result<never> {
+  return { ok: false, error: { code: 'INTERNAL', message } };
+}
+
+describe('shouldShowGlobalUpdateError', () => {
+  it('returns false for all non-error statuses', () => {
+    const nonErrorStatuses: Exclude<UpdateStatus, 'error'>[] = [
+      'idle',
+      'checking',
+      'up_to_date',
+      'available',
+      'downloading',
+      'installing',
+      'unsupported'
+    ];
+
+    for (const status of nonErrorStatuses) {
+      expect(shouldShowGlobalUpdateError(makeUpdateState({ status }), 'today', false)).toBe(false);
+    }
+  });
+
+  it('returns false on settings route to avoid duplicate error banners', () => {
+    const stages: UpdateErrorStage[] = ['check', 'download', 'install'];
+    for (const errorStage of stages) {
+      expect(
+        shouldShowGlobalUpdateError(
+          makeUpdateState({
+            status: 'error',
+            errorStage,
+            errorMessage: 'Falha ao atualizar.'
+          }),
+          'settings',
+          false
+        )
+      ).toBe(false);
+    }
+  });
+
+  it('returns false when errorStage is check on any route', () => {
+    expect(
+      shouldShowGlobalUpdateError(
+        makeUpdateState({
+          status: 'error',
+          errorStage: 'check',
+          errorMessage: 'Falha ao verificar atualizações.'
+        }),
+        'today',
+        false
+      )
+    ).toBe(false);
+  });
+
+  it('returns true for download or install errors outside settings and false once dismissed', () => {
+    for (const errorStage of ['download', 'install'] as const) {
+      const errorState = makeUpdateState({
+        status: 'error',
+        errorStage,
+        availableVersion: '1.0.1',
+        releaseUrl: 'https://github.com/VictorFelipeF/Editalis/releases/tag/v1.0.1',
+        errorMessage: 'Falha na etapa de atualização.'
+      });
+
+      expect(shouldShowGlobalUpdateError(errorState, 'today', false)).toBe(true);
+      expect(shouldShowGlobalUpdateError(errorState, 'flashcards', false)).toBe(true);
+      expect(shouldShowGlobalUpdateError(errorState, 'today', true)).toBe(false);
+    }
+  });
+});
+
+describe('useUpdaterStore', () => {
+  let originalWindow: unknown;
+  let stateChangeListener: ((state: UpdateState) => void) | null;
+  let unsubscribeSpy: ReturnType<typeof vi.fn<() => void>>;
+  let mockUpdaterApi: WindowApi['updater'];
+
+  beforeEach(() => {
+    originalWindow = (globalThis as { window?: unknown }).window;
+    stateChangeListener = null;
+    unsubscribeSpy = vi.fn();
+
+    mockUpdaterApi = {
+      getState: vi.fn(async () =>
+        ok(
+          makeUpdateState({
+            status: 'available',
+            availableVersion: '1.0.1',
+            releaseUrl: 'https://github.com/VictorFelipeF/Editalis/releases/tag/v1.0.1'
+          })
+        )
+      ),
+      check: vi.fn(async () =>
+        ok(
+          makeUpdateState({
+            status: 'up_to_date',
+            lastCheckedAt: '2026-12-17T18:00:00.000Z'
+          })
+        )
+      ),
+      install: vi.fn(async () =>
+        ok(
+          makeUpdateState({
+            status: 'installing',
+            availableVersion: '1.0.1'
+          })
+        )
+      ),
+      openRelease: vi.fn(async () => ok(undefined)),
+      showDownload: vi.fn(async () => ok(undefined)),
+      onStateChange: vi.fn((listener: (state: UpdateState) => void) => {
+        stateChangeListener = listener;
+        return unsubscribeSpy;
+      })
+    };
+
+    (globalThis as { window?: unknown }).window = {
+      api: {
+        updater: mockUpdaterApi
+      }
+    };
+  });
+
+  afterEach(() => {
+    useUpdaterStore.getState().reset();
+    if (originalWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = originalWindow;
+    }
+  });
+
+  it('loads initial state via getState(), reacts to push updates, and unsubscribes cleanly', async () => {
+    const unsubscribe = useUpdaterStore.getState().initialize();
+
+    await vi.waitFor(() => {
+      expect(useUpdaterStore.getState().state.status).toBe('available');
+    });
+    expect(useUpdaterStore.getState().state.availableVersion).toBe('1.0.1');
+    expect(mockUpdaterApi.onStateChange).toHaveBeenCalledTimes(1);
+
+    const downloadingState = makeUpdateState({
+      status: 'downloading',
+      availableVersion: '1.0.1',
+      progressPercent: 48,
+      downloadedBytes: 480,
+      totalBytes: 1000
+    });
+    stateChangeListener?.(downloadingState);
+
+    expect(useUpdaterStore.getState().state).toEqual(downloadingState);
+
+    unsubscribe();
+    expect(unsubscribeSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not let a late getState() response overwrite a newer onStateChange push', async () => {
+    let resolveInitial!: (value: Result<UpdateState>) => void;
+    mockUpdaterApi.getState = vi.fn(
+      () =>
+        new Promise<Result<UpdateState>>((resolvePromise) => {
+          resolveInitial = resolvePromise;
+        })
+    );
+
+    useUpdaterStore.getState().initialize();
+
+    const newerState = makeUpdateState({
+      status: 'available',
+      availableVersion: '1.2.0'
+    });
+    stateChangeListener?.(newerState);
+    expect(useUpdaterStore.getState().state).toEqual(newerState);
+
+    resolveInitial(ok(makeUpdateState({ status: 'idle' })));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(useUpdaterStore.getState().state).toEqual(newerState);
+  });
+
+  it('resets errorDismissed when a new error arrives after dismissal', () => {
+    useUpdaterStore.getState().initialize();
+
+    stateChangeListener?.(
+      makeUpdateState({
+        status: 'error',
+        errorStage: 'download',
+        errorMessage: 'Falha ao baixar.'
+      })
+    );
+    expect(useUpdaterStore.getState().errorDismissed).toBe(false);
+
+    useUpdaterStore.getState().dismissError();
+    expect(useUpdaterStore.getState().errorDismissed).toBe(true);
+
+    // A fresh error push clears errorDismissed so the user sees the new failure
+    stateChangeListener?.(
+      makeUpdateState({
+        status: 'error',
+        errorStage: 'install',
+        errorMessage: 'Falha ao instalar.'
+      })
+    );
+    expect(useUpdaterStore.getState().errorDismissed).toBe(false);
+  });
+
+  it('forwards checkForUpdates, installAndRestart, openRelease, and showDownload to window.api.updater', async () => {
+    const checked = await useUpdaterStore.getState().checkForUpdates();
+    expect(mockUpdaterApi.check).toHaveBeenCalledTimes(1);
+    expect(checked.status).toBe('up_to_date');
+    expect(useUpdaterStore.getState().state.status).toBe('up_to_date');
+
+    const installing = await useUpdaterStore.getState().installAndRestart();
+    expect(mockUpdaterApi.install).toHaveBeenCalledTimes(1);
+    expect(installing.status).toBe('installing');
+    expect(useUpdaterStore.getState().state.status).toBe('installing');
+
+    await useUpdaterStore.getState().openRelease();
+    expect(mockUpdaterApi.openRelease).toHaveBeenCalledTimes(1);
+
+    await useUpdaterStore.getState().showDownload();
+    expect(mockUpdaterApi.showDownload).toHaveBeenCalledTimes(1);
+  });
+
+  it('captures IPC errors gracefully when check() or install() fails', async () => {
+    mockUpdaterApi.check = vi.fn(async () => fail('Falha IPC ao verificar'));
+    const checkResult = await useUpdaterStore.getState().checkForUpdates();
+    expect(checkResult.status).toBe('error');
+    expect(checkResult.errorStage).toBe('check');
+    expect(checkResult.errorMessage).toBe('Falha IPC ao verificar');
+
+    useUpdaterStore.getState().dismissError();
+    mockUpdaterApi.install = vi.fn(async () => fail('Falha IPC ao instalar'));
+    const installResult = await useUpdaterStore.getState().installAndRestart();
+    expect(installResult.status).toBe('error');
+    expect(installResult.errorStage).toBe('install');
+    expect(installResult.errorMessage).toBe('Falha IPC ao instalar');
+    expect(useUpdaterStore.getState().errorDismissed).toBe(false);
+  });
+});
+
+describe('updater UI static integration contracts', () => {
+  it('implements UpdateHeaderAction and PlanHeaderActions with exact state labels, timer tooltip, and 60-30-10 primitives', () => {
+    const src = readFileSync(PLAN_HEADER_ACTIONS_PATH, 'utf-8');
+
+    expect(src).toContain('export function UpdateHeaderAction');
+    expect(src).toContain('export function PlanHeaderActions');
+    expect(src).toContain("status === 'idle'");
+    expect(src).toContain("status === 'checking'");
+    expect(src).toContain("status === 'up_to_date'");
+    expect(src).toContain("status === 'unsupported'");
+    expect(src).toContain("errorStage !== 'check'");
+    expect(src).toContain('variant="highlight"');
+    expect(src).toContain('variant="danger"');
+    expect(src).toContain('tabular-nums');
+    expect(src).toContain('Instalar');
+    expect(src).toContain('e reiniciar');
+    expect(src).toContain('Baixando');
+    expect(src).toContain('Instalando');
+    expect(src).toContain('Erro ao atualizar');
+    expect(src).toContain("setRoute('settings')");
+    expect(src).toContain(
+      'Cronômetro ativo — seu tempo já está salvo e será retomado ao reabrir.'
+    );
+    expect(src).toContain('noticeMessage');
+    expect(src).toContain('<UpdateHeaderAction />');
+    expect(src).toContain('<Badge variant="accent">{planName}</Badge>');
+  });
+
+  it('replaces standalone active plan badge with PlanHeaderActions across all 6 plan pages', () => {
+    for (const fileName of PLAN_PAGE_FILES) {
+      const pageSrc = readFileSync(resolve(REPO_ROOT, 'src/renderer/pages', fileName), 'utf-8');
+      expect(pageSrc, fileName).toContain(
+        "from '@renderer/components/layout/PlanHeaderActions'"
+      );
+      expect(pageSrc, fileName).toContain('<PlanHeaderActions planName={activePlan.name} />');
+      expect(pageSrc, fileName).not.toContain('<Badge variant="accent">{activePlan.name}</Badge>');
+    }
+  });
+
+  it('renders UpdateHeaderAction in FlashcardsPage Theme Grid header without any activePlan reference', () => {
+    const flashcardsSrc = readFileSync(FLASHCARDS_PAGE_PATH, 'utf-8');
+    expect(flashcardsSrc).toContain(
+      "from '@renderer/components/layout/PlanHeaderActions'"
+    );
+    expect(flashcardsSrc).toContain('<UpdateHeaderAction />');
+    expect(flashcardsSrc).not.toContain('activePlan');
+  });
+
+  it('renders a subtle Solar Orange dot in Sidebar Settings button for available updates while keeping sidebar contrast rules', () => {
+    const sidebarSrc = readFileSync(SIDEBAR_PATH, 'utf-8');
+    expect(sidebarSrc).toContain('useUpdaterStore');
+    expect(sidebarSrc).toContain("=== 'available'");
+    expect(sidebarSrc).toContain('h-2 w-2');
+    expect(sidebarSrc).toContain('rounded-full');
+    expect(sidebarSrc).toContain('bg-[var(--highlight-vivid)]');
+    expect(sidebarSrc).not.toContain('focus-visible:ring-focus');
+    expect(sidebarSrc).not.toContain('text-warning');
+  });
+
+  it('initializes useUpdaterStore with cleanup and renders dismissible global update error AlertBanner in App.tsx', () => {
+    const appSrc = readFileSync(APP_PATH, 'utf-8');
+    expect(appSrc).toContain('useUpdaterStore');
+    expect(appSrc).toContain('shouldShowGlobalUpdateError');
+    expect(appSrc).toContain('AlertBanner');
+    expect(appSrc).toContain('variant="danger"');
+    expect(appSrc).toContain('onDismiss={');
+    expect(appSrc).toContain('Tentar novamente');
+    expect(appSrc).toContain('Abrir pasta do instalador');
+    expect(appSrc).toContain('Ver no GitHub');
+    expect(appSrc).toContain('downloadedFilePath');
+    expect(appSrc).toContain('releaseUrl');
+  });
+
+  it('compiles all Tailwind utility classes used by PlanHeaderActions and Sidebar update indicator', async () => {
+    const tailwindThemeCss = readFileSync(
+      resolve(REPO_ROOT, 'node_modules/tailwindcss/theme.css'),
+      'utf-8'
+    );
+    const tokensCss = readFileSync(resolve(REPO_ROOT, 'src/renderer/styles/tokens.css'), 'utf-8');
+    const compiler = await compile(`${tailwindThemeCss}\n${tokensCss}\n@tailwind utilities;`);
+    const css = compiler.build([
+      'flex',
+      'flex-wrap',
+      'items-center',
+      'justify-end',
+      'gap-2',
+      'tabular-nums',
+      'h-3.5',
+      'w-3.5',
+      'h-2',
+      'w-2',
+      'shrink-0',
+      'rounded-full',
+      'bg-[var(--highlight-vivid)]',
+      'top-1.5',
+      'right-1.5',
+      'mb-5'
+    ]);
+
+    expect(css).toContain('--tw-numeric-spacing: tabular-nums');
+    expect(css).toContain('background-color: var(--highlight-vivid)');
+    expect(css).toContain('border-radius: var(--radius-full)');
+  });
+});

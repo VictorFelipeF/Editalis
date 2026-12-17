@@ -42,6 +42,7 @@ import {
   textareaClassName
 } from '@renderer/components/ui';
 import { PageBanners } from '@renderer/components/layout/PageBanners';
+import { UpdateHeaderAction } from '@renderer/components/layout/PlanHeaderActions';
 import { CardEditModal } from '@renderer/components/flashcards/CardEditModal';
 import { DeckModal } from '@renderer/components/flashcards/DeckModal';
 import { DeleteConfirmModal } from '@renderer/components/flashcards/DeleteConfirmModal';
@@ -841,15 +842,18 @@ export function FlashcardsPage() {
           </p>
         </div>
 
-        <Button
-          variant="primary"
-          size="md"
-          onClick={() => setDeckModal({ open: true, mode: 'create' })}
-          className="hover:bg-accent-hover active:translate-y-px focus-visible:ring-2 disabled:opacity-50"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Novo tema</span>
-        </Button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <UpdateHeaderAction />
+          <Button
+            variant="primary"
+            size="md"
+            onClick={() => setDeckModal({ open: true, mode: 'create' })}
+            className="hover:bg-accent-hover active:translate-y-px focus-visible:ring-2 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Novo tema</span>
+          </Button>
+        </div>
       </header>
 
       <PageBanners

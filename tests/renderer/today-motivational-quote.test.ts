@@ -27,7 +27,7 @@ describe('TodayPage daily motivational quote header contract', () => {
     const header = headerMatch![0];
 
     const headingIdx = header.indexOf('{todayHeading}');
-    const badgeIdx = header.indexOf('<Badge variant="accent">{activePlan.name}</Badge>');
+    const badgeIdx = header.indexOf('<PlanHeaderActions planName={activePlan.name} />');
     const blockquoteIdx = header.indexOf('<blockquote');
     const quoteIdx = header.indexOf('{dailyQuote.text}');
 

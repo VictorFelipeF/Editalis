@@ -19,6 +19,7 @@ import {
 import type { StudyPlan } from '@shared/types';
 import { useAppStore, type AppRoute } from '@renderer/stores/app.store';
 import { useTimerStore } from '@renderer/stores/timer.store';
+import { useUpdaterStore } from '@renderer/stores/updater.store';
 import { cn, formatClock } from '@renderer/components/ui';
 import appLogo from '../../../../build/icons/128x128.png';
 import { PlanModal } from './PlanModal';
@@ -57,6 +58,8 @@ export function Sidebar() {
 
   const timer = useTimerStore((state) => state.timer);
   const displaySeconds = useTimerStore((state) => state.displaySeconds);
+  const updaterStatus = useUpdaterStore((state) => state.state.status);
+  const availableVersion = useUpdaterStore((state) => state.state.availableVersion);
 
   const [planModalOpen, setPlanModalOpen] = useState(false);
 
@@ -64,6 +67,12 @@ export function Sidebar() {
   const showTimerPill = timer !== null && route !== 'today';
   const timerTargetLabel = timer?.targetType === 'mock_exam' ? 'Simulado' : 'Estudo ativo';
   const isTimerRunning = timer?.status === 'running';
+  const hasAvailableUpdate = updaterStatus === 'available';
+  const settingsActionLabel = hasAvailableUpdate
+    ? availableVersion
+      ? `Configurações (atualização v${availableVersion} disponível)`
+      : 'Configurações (atualização disponível)'
+    : 'Configurações';
   const themeActionLabel = isDark ? 'Alternar para tema claro' : 'Alternar para tema escuro';
   const collapseActionLabel = sidebarCollapsed ? 'Expandir barra lateral' : 'Recolher barra lateral';
   const brandTooltip = activePlan
@@ -306,10 +315,10 @@ export function Sidebar() {
             type="button"
             onClick={() => setRoute('settings')}
             aria-current={route === 'settings' ? 'page' : undefined}
-            aria-label={sidebarCollapsed ? 'Configurações' : undefined}
-            title={sidebarCollapsed ? 'Configurações' : undefined}
+            aria-label={sidebarCollapsed || hasAvailableUpdate ? settingsActionLabel : undefined}
+            title={sidebarCollapsed || hasAvailableUpdate ? settingsActionLabel : undefined}
             className={cn(
-              'flex h-9 cursor-pointer items-center rounded-md text-sm transition-colors duration-[var(--duration-default)] ease-[var(--ease-default)] motion-reduce:transition-none active:translate-y-px motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sidebar-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sidebar-bg)] disabled:cursor-not-allowed disabled:opacity-50',
+              'relative flex h-9 cursor-pointer items-center rounded-md text-sm transition-colors duration-[var(--duration-default)] ease-[var(--ease-default)] motion-reduce:transition-none active:translate-y-px motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sidebar-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--sidebar-bg)] disabled:cursor-not-allowed disabled:opacity-50',
               sidebarCollapsed
                 ? 'mx-auto w-9 justify-center'
                 : 'w-full gap-2 px-2 text-left',
@@ -327,7 +336,19 @@ export function Sidebar() {
               )}
               aria-hidden="true"
             />
+            {sidebarCollapsed && hasAvailableUpdate && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--highlight-vivid)]"
+              />
+            )}
             {!sidebarCollapsed && <span className="min-w-0 flex-1 truncate">Configurações</span>}
+            {!sidebarCollapsed && hasAvailableUpdate && (
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 shrink-0 rounded-full bg-[var(--highlight-vivid)]"
+              />
+            )}
             {!sidebarCollapsed && route === 'settings' && (
               <span
                 aria-hidden="true"

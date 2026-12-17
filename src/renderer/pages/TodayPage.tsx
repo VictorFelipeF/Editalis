@@ -47,6 +47,7 @@ import {
 } from '@renderer/utils/exam-pace';
 import { getDailyMotivationalQuote } from '@renderer/utils/motivational-quotes';
 import { StudyHeatmap } from '@renderer/components/charts/StudyHeatmap';
+import { PlanHeaderActions } from '@renderer/components/layout/PlanHeaderActions';
 import { TimerPanel } from '@renderer/components/timer/TimerPanel';
 
 const CONFLICT_MESSAGE =
@@ -273,7 +274,7 @@ export function TodayPage() {
             </h1>
             <p className="mt-1 max-w-prose text-sm leading-relaxed text-text-muted">{todayHeading}</p>
           </div>
-          <Badge variant="accent">{activePlan.name}</Badge>
+          <PlanHeaderActions planName={activePlan.name} />
         </div>
 
         <blockquote

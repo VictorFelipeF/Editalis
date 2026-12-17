@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useAppStore, type AppRoute } from '@renderer/stores/app.store';
 import { useTimerStore } from '@renderer/stores/timer.store';
+import { shouldShowGlobalUpdateError, useUpdaterStore } from '@renderer/stores/updater.store';
 import { AlertBanner, Button, Card } from '@renderer/components/ui';
 import { Sidebar } from '@renderer/components/layout/Sidebar';
 import { CyclePage } from '@renderer/pages/CyclePage';
@@ -48,10 +49,19 @@ export function App() {
 
   const syncFromDb = useTimerStore((state) => state.syncFromDb);
 
+  const updaterState = useUpdaterStore((state) => state.state);
+  const updaterErrorDismissed = useUpdaterStore((state) => state.errorDismissed);
+  const initializeUpdater = useUpdaterStore((state) => state.initialize);
+  const installAndRestart = useUpdaterStore((state) => state.installAndRestart);
+  const openRelease = useUpdaterStore((state) => state.openRelease);
+  const showDownload = useUpdaterStore((state) => state.showDownload);
+  const dismissUpdaterError = useUpdaterStore((state) => state.dismissError);
+
   useEffect(() => {
     void initialize();
     void syncFromDb();
-  }, [initialize, syncFromDb]);
+    return initializeUpdater();
+  }, [initialize, syncFromDb, initializeUpdater]);
 
   if (!initialized && error !== null) {
     return (
@@ -99,6 +109,12 @@ export function App() {
     return <OnboardingPage />;
   }
 
+  const showGlobalUpdateError = shouldShowGlobalUpdateError(
+    updaterState,
+    route,
+    updaterErrorDismissed
+  );
+
   return (
     <div className="flex h-screen overflow-hidden bg-surface-0 text-text-primary">
       <Sidebar />
@@ -108,6 +124,49 @@ export function App() {
           {error !== null && (
             <AlertBanner variant="danger" className="mb-5">
               {error}
+            </AlertBanner>
+          )}
+
+          {showGlobalUpdateError && (
+            <AlertBanner
+              variant="danger"
+              className="mb-5"
+              dismissLabel="Dispensar erro de atualização"
+              onDismiss={dismissUpdaterError}
+              action={
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void installAndRestart()}
+                  >
+                    Tentar novamente
+                  </Button>
+                  {updaterState.downloadedFilePath && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void showDownload()}
+                    >
+                      Abrir pasta do instalador
+                    </Button>
+                  )}
+                  {updaterState.releaseUrl && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void openRelease()}
+                    >
+                      Ver no GitHub
+                    </Button>
+                  )}
+                </div>
+              }
+            >
+              <span className="font-medium">
+                {updaterState.errorMessage ??
+                  'Não foi possível concluir a atualização do aplicativo.'}
+              </span>
             </AlertBanner>
           )}
 

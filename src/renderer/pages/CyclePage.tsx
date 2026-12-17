@@ -36,6 +36,7 @@ import {
   splitMinutesToHm
 } from '@renderer/components/ui';
 import { PageBanners } from '@renderer/components/layout/PageBanners';
+import { PlanHeaderActions } from '@renderer/components/layout/PlanHeaderActions';
 import {
   formatDatePtBr,
   formatPercentPtBr,
@@ -374,7 +375,7 @@ export function CyclePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="accent">{activePlan.name}</Badge>
+          <PlanHeaderActions planName={activePlan.name} />
           {activeCycle && (
             <Button variant="secondary" size="sm" onClick={openCycleEditor}>
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />

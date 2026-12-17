@@ -13,6 +13,24 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const fsSpyState = vi.hoisted(() => ({
+  createReadStreamSpy: null as ReturnType<typeof vi.fn> | null
+}));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>();
+  const spy = vi.fn(actual.createReadStream);
+  fsSpyState.createReadStreamSpy = spy;
+  return {
+    ...actual,
+    default: {
+      ...actual,
+      createReadStream: spy
+    },
+    createReadStream: spy
+  };
+});
 import type { UpdateState } from '../../src/shared/types';
 import {
   createUnsupportedUpdaterController,
@@ -489,7 +507,13 @@ describe('updater.service', () => {
     writeFileSync(cachedDebPath, artifact.buffer);
 
     const fetchImpl = vi.fn(async () => new Response(yaml, { status: 200 }));
+    let hashesBeforePkexec = -1;
     const spawnImpl: UpdaterSpawnFn = vi.fn((command) => {
+      if (command === 'pkexec') {
+        hashesBeforePkexec =
+          fsSpyState.createReadStreamSpy?.mock.calls.filter(([filePath]) => filePath === cachedDebPath)
+            .length ?? -1;
+      }
       const child = new FakeChildProcess();
       queueMicrotask(() => {
         if (command === 'pkexec' || command === 'systemd-run') {
@@ -512,13 +536,60 @@ describe('updater.service', () => {
     expect(checked.status).toBe('available');
     expect(checked.downloadedFilePath).toBe(cachedDebPath);
 
+    fsSpyState.createReadStreamSpy?.mockClear();
     await controller.installAndRestart();
 
     expect(fetchImpl).toHaveBeenCalledTimes(1); // manifest only, 0 download fetches
+    expect(hashesBeforePkexec).toBe(1);
+    expect(
+      fsSpyState.createReadStreamSpy?.mock.calls.filter(([filePath]) => filePath === cachedDebPath)
+    ).toHaveLength(1);
     expect(statuses).not.toContain('downloading');
     expect(statuses).toContain('installing');
     expect(onBeforeRelaunch).toHaveBeenCalledTimes(1);
     expect(quitApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects same-size tampered cached .deb before pkexec when re-download fails', async () => {
+    const artifact = createFakeDeb('valid-cached-deb-bytes');
+    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
+
+    const userDataDir = createTempUserData();
+    const updatesDir = join(userDataDir, 'updates');
+    mkdirSync(updatesDir, { recursive: true, mode: 0o700 });
+    const cachedDebPath = join(updatesDir, filename);
+    writeFileSync(cachedDebPath, artifact.buffer);
+
+    let fetchCount = 0;
+    const fetchImpl = vi.fn(async () => {
+      fetchCount += 1;
+      if (fetchCount === 1) {
+        return new Response(yaml, { status: 200 });
+      }
+      return new Response('Server Error', { status: 500 });
+    });
+    const spawnImpl = vi.fn();
+
+    const { controller } = createService({
+      userDataDir,
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      spawnImpl: spawnImpl as unknown as UpdaterSpawnFn
+    });
+
+    const checked = await controller.checkForUpdates('auto');
+    expect(checked.downloadedFilePath).toBe(cachedDebPath);
+
+    // Tamper cached .deb with identical byte length so only SHA-512 detects corruption
+    writeFileSync(cachedDebPath, Buffer.from('Z'.repeat(artifact.size)));
+
+    const errState = await controller.installAndRestart();
+
+    expect(spawnImpl).not.toHaveBeenCalled();
+    expect(existsSync(cachedDebPath)).toBe(false);
+    expect(errState.status).toBe('error');
+    expect(errState.errorStage).toBe('download');
+    expect(errState.downloadedFilePath).toBeNull();
   });
 
   it('cleans up .part and preserves availableVersion/releaseUrl on stream error or SHA-512 mismatch', async () => {

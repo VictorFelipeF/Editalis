@@ -68,6 +68,7 @@ export function Sidebar() {
   const timerTargetLabel = timer?.targetType === 'mock_exam' ? 'Simulado' : 'Estudo ativo';
   const isTimerRunning = timer?.status === 'running';
   const hasAvailableUpdate = updaterStatus === 'available';
+  const showUpdateDot = hasAvailableUpdate && route !== 'settings';
   const settingsActionLabel = hasAvailableUpdate
     ? availableVersion
       ? `Configurações (atualização v${availableVersion} disponível)`
@@ -336,17 +337,17 @@ export function Sidebar() {
               )}
               aria-hidden="true"
             />
-            {sidebarCollapsed && hasAvailableUpdate && (
+            {sidebarCollapsed && showUpdateDot && (
               <span
                 aria-hidden="true"
-                className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--highlight-vivid)]"
+                className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--highlight-vivid)] ring-2 ring-[var(--sidebar-active-bg)]"
               />
             )}
             {!sidebarCollapsed && <span className="min-w-0 flex-1 truncate">Configurações</span>}
-            {!sidebarCollapsed && hasAvailableUpdate && (
+            {!sidebarCollapsed && showUpdateDot && (
               <span
                 aria-hidden="true"
-                className="h-2 w-2 shrink-0 rounded-full bg-[var(--highlight-vivid)]"
+                className="h-2 w-2 shrink-0 rounded-full bg-[var(--highlight-vivid)] ring-2 ring-[var(--sidebar-active-bg)]"
               />
             )}
             {!sidebarCollapsed && route === 'settings' && (

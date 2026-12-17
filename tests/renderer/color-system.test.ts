@@ -189,10 +189,12 @@ describe('60-30-10 semantic CSS token contract (tokens.css)', () => {
       ['light highlight-vivid on surface-1', lightVars['--highlight-vivid'], lightVars['--surface-1']],
       ['light highlight-vivid on highlight-surface', lightVars['--highlight-vivid'], lightVars['--highlight-surface']],
       ['light highlight-vivid on sidebar-active-bg', lightVars['--highlight-vivid'], lightVars['--sidebar-active-bg']],
+      ['light sidebar-active-bg halo on sidebar-bg', lightVars['--sidebar-active-bg'], lightVars['--sidebar-bg']],
       ['dark highlight-vivid on surface-0', darkVars['--highlight-vivid'], darkVars['--surface-0']],
       ['dark highlight-vivid on surface-1', darkVars['--highlight-vivid'], darkVars['--surface-1']],
       ['dark highlight-vivid on highlight-surface', darkVars['--highlight-vivid'], darkVars['--highlight-surface']],
-      ['dark highlight-vivid on sidebar-active-bg', darkVars['--highlight-vivid'], darkVars['--sidebar-active-bg']]
+      ['dark highlight-vivid on sidebar-active-bg', darkVars['--highlight-vivid'], darkVars['--sidebar-active-bg']],
+      ['dark sidebar-active-bg halo on sidebar-bg', darkVars['--sidebar-active-bg'], darkVars['--sidebar-bg']]
     ];
 
     for (const [label, fg, bg] of nonTextPairs) {
@@ -269,6 +271,7 @@ describe('UI primitives highlight variants and 30% Royal Blue sidebar', () => {
     expect(sidebarSrc).toContain('text-[var(--sidebar-active-text)]');
     expect(sidebarSrc).toContain('focus-visible:ring-[var(--sidebar-focus)]');
     expect(sidebarSrc).toContain('bg-[var(--highlight-vivid)]');
+    expect(sidebarSrc).toContain('ring-2 ring-[var(--sidebar-active-bg)]');
     expect(sidebarSrc).toContain('bg-surface-0');
     // Blue-on-blue focus rings and low-contrast yellow sun icons must not appear on the blue sidebar
     expect(sidebarSrc).not.toContain('focus-visible:ring-focus');

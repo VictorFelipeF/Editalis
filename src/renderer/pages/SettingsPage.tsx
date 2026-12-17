@@ -160,6 +160,7 @@ function getUpdateStatusDescription(state: UpdateState): string {
  */
 function AppUpdatesCard() {
   const updaterState = useUpdaterStore((state) => state.state);
+  const busyAction = useUpdaterStore((state) => state.busyAction);
   const checkForUpdates = useUpdaterStore((state) => state.checkForUpdates);
   const installAndRestart = useUpdaterStore((state) => state.installAndRestart);
   const openRelease = useUpdaterStore((state) => state.openRelease);
@@ -180,7 +181,7 @@ function AppUpdatesCard() {
   } = updaterState;
 
   const isInstallingOrDownloading = status === 'downloading' || status === 'installing';
-  const isBusy = status === 'checking' || isInstallingOrDownloading;
+  const isBusy = status === 'checking' || isInstallingOrDownloading || busyAction !== null;
   const isActionableUpdate =
     status === 'available' || status === 'downloading' || status === 'installing';
   const canRetryInstall = errorStage !== 'check' && availableVersion !== null;
@@ -281,11 +282,15 @@ function AppUpdatesCard() {
                 )}
                 <Button
                   variant="secondary"
+                  loading={busyAction !== null}
+                  disabled={busyAction !== null}
                   onClick={() =>
                     void (canRetryInstall ? installAndRestart() : checkForUpdates())
                   }
                 >
-                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {busyAction === null && (
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
                   <span>Tentar novamente</span>
                 </Button>
               </>
@@ -293,11 +298,11 @@ function AppUpdatesCard() {
               <>
                 <Button
                   variant="secondary"
-                  loading={status === 'checking'}
-                  disabled={status === 'unsupported' || isBusy}
+                  loading={status === 'checking' || busyAction === 'check'}
+                  disabled={status === 'unsupported' || isBusy || busyAction !== null}
                   onClick={() => void checkForUpdates()}
                 >
-                  {status !== 'checking' && (
+                  {status !== 'checking' && busyAction !== 'check' && (
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
                   <span>Verificar atualizações</span>
@@ -306,11 +311,12 @@ function AppUpdatesCard() {
                 {isActionableUpdate && (
                   <Button
                     variant="highlight"
-                    loading={isInstallingOrDownloading}
+                    loading={isInstallingOrDownloading || busyAction === 'install'}
+                    disabled={busyAction !== null}
                     className="tabular-nums"
                     onClick={() => void installAndRestart()}
                   >
-                    {status === 'available' && (
+                    {status === 'available' && busyAction !== 'install' && (
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
                     <span>{installLabel}</span>

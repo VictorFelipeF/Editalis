@@ -916,22 +916,22 @@ export function createUpdaterService(deps: UpdaterDependencies): UpdaterControll
           if (!downloadedOk || disposed) {
             return getState();
           }
-        }
 
-        // Revalidate existence + SHA-512 immediately before elevation to close any TOCTOU gap.
-        const verifiedBeforeElevate = await verifyDebIntegrity(debPath, manifest);
-        if (disposed) {
-          return getState();
-        }
+          // Revalidate existence + SHA-512 immediately before elevation to close any TOCTOU gap.
+          const verifiedBeforeElevate = await verifyDebIntegrity(debPath, manifest);
+          if (disposed) {
+            return getState();
+          }
 
-        if (!verifiedBeforeElevate) {
-          await rm(debPath, { force: true }).catch(() => {});
-          return applyInstallError(
-            manifest,
-            releaseUrl,
-            'O instalador não pôde ser validado antes da instalação. Tente novamente.',
-            null
-          );
+          if (!verifiedBeforeElevate) {
+            await rm(debPath, { force: true }).catch(() => {});
+            return applyInstallError(
+              manifest,
+              releaseUrl,
+              'O instalador não pôde ser validado antes da instalação. Tente novamente.',
+              null
+            );
+          }
         }
 
         setState({

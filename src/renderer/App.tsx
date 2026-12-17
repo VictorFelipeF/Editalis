@@ -50,6 +50,7 @@ export function App() {
   const syncFromDb = useTimerStore((state) => state.syncFromDb);
 
   const updaterState = useUpdaterStore((state) => state.state);
+  const busyAction = useUpdaterStore((state) => state.busyAction);
   const updaterErrorDismissed = useUpdaterStore((state) => state.errorDismissed);
   const initializeUpdater = useUpdaterStore((state) => state.initialize);
   const installAndRestart = useUpdaterStore((state) => state.installAndRestart);
@@ -138,6 +139,8 @@ export function App() {
                   <Button
                     variant="secondary"
                     size="sm"
+                    loading={busyAction === 'install'}
+                    disabled={busyAction !== null}
                     onClick={() => void installAndRestart()}
                   >
                     Tentar novamente

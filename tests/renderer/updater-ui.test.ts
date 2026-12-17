@@ -288,6 +288,166 @@ describe('useUpdaterStore', () => {
     expect(installResult.errorMessage).toBe('Falha IPC ao instalar');
     expect(useUpdaterStore.getState().errorDismissed).toBe(false);
   });
+
+  it('exposes busyAction while in flight, deduplicates concurrent calls, and clears busyAction on completion or error', async () => {
+    let resolveInstall!: (value: Result<UpdateState>) => void;
+    mockUpdaterApi.install = vi.fn(
+      () =>
+        new Promise<Result<UpdateState>>((resolvePromise) => {
+          resolveInstall = resolvePromise;
+        })
+    );
+
+    expect(useUpdaterStore.getState().busyAction).toBeNull();
+
+    const firstInstall = useUpdaterStore.getState().installAndRestart();
+    expect(useUpdaterStore.getState().busyAction).toBe('install');
+
+    const duplicateInstall = await useUpdaterStore.getState().installAndRestart();
+    const checkDuringInstall = await useUpdaterStore.getState().checkForUpdates();
+
+    expect(mockUpdaterApi.install).toHaveBeenCalledTimes(1);
+    expect(mockUpdaterApi.check).not.toHaveBeenCalled();
+    expect(duplicateInstall).toEqual(useUpdaterStore.getState().state);
+    expect(checkDuringInstall).toEqual(useUpdaterStore.getState().state);
+
+    resolveInstall(
+      ok(
+        makeUpdateState({
+          status: 'installing',
+          availableVersion: '1.0.1'
+        })
+      )
+    );
+    await firstInstall;
+    expect(useUpdaterStore.getState().busyAction).toBeNull();
+
+    // Also verifies busyAction === 'check' guard and cleanup on rejection
+    let rejectCheck!: (reason?: unknown) => void;
+    mockUpdaterApi.check = vi.fn(
+      () =>
+        new Promise<Result<UpdateState>>((_resolvePromise, rejectPromise) => {
+          rejectCheck = rejectPromise;
+        })
+    );
+    // Reset status away from 'installing' so checkForUpdates can execute
+    useUpdaterStore.getState().reset();
+    const firstCheck = useUpdaterStore.getState().checkForUpdates();
+    expect(useUpdaterStore.getState().busyAction).toBe('check');
+    await useUpdaterStore.getState().checkForUpdates();
+    await useUpdaterStore.getState().installAndRestart();
+    expect(mockUpdaterApi.check).toHaveBeenCalledTimes(1);
+    expect(mockUpdaterApi.install).toHaveBeenCalledTimes(1);
+
+    rejectCheck(new Error('IPC check failure'));
+    const failedCheck = await firstCheck;
+    expect(failedCheck.status).toBe('error');
+    expect(failedCheck.errorStage).toBe('check');
+    expect(useUpdaterStore.getState().busyAction).toBeNull();
+
+    // Even when busyAction is null, pushed busy statuses ('checking'/'downloading'/'installing') skip duplicate IPC
+    useUpdaterStore.getState().initialize();
+    for (const busyStatus of ['checking', 'downloading', 'installing'] as const) {
+      const checkCallsBefore = vi.mocked(mockUpdaterApi.check).mock.calls.length;
+      const installCallsBefore = vi.mocked(mockUpdaterApi.install).mock.calls.length;
+      const pushedBusyState = makeUpdateState({ status: busyStatus, availableVersion: '1.0.1' });
+      stateChangeListener?.(pushedBusyState);
+
+      expect(await useUpdaterStore.getState().checkForUpdates()).toEqual(pushedBusyState);
+      expect(await useUpdaterStore.getState().installAndRestart()).toEqual(pushedBusyState);
+      expect(mockUpdaterApi.check).toHaveBeenCalledTimes(checkCallsBefore);
+      expect(mockUpdaterApi.install).toHaveBeenCalledTimes(installCallsBefore);
+    }
+  });
+
+  it('never lets a stale IPC return overwrite a newer onStateChange push', async () => {
+    let resolveInstall!: (value: Result<UpdateState>) => void;
+    mockUpdaterApi.install = vi.fn(
+      () =>
+        new Promise<Result<UpdateState>>((resolvePromise) => {
+          resolveInstall = resolvePromise;
+        })
+    );
+
+    useUpdaterStore.getState().initialize();
+    await vi.waitFor(() => {
+      expect(useUpdaterStore.getState().state.status).toBe('available');
+    });
+
+    const installPromise = useUpdaterStore.getState().installAndRestart();
+    expect(useUpdaterStore.getState().busyAction).toBe('install');
+
+    const newerPush = makeUpdateState({
+      status: 'error',
+      errorStage: 'install',
+      availableVersion: '1.0.1',
+      errorMessage: 'Falha mais recente vinda do push.'
+    });
+    stateChangeListener?.(newerPush);
+    expect(useUpdaterStore.getState().state).toEqual(newerPush);
+
+    // Stale IPC return resolves with an older intermediate state
+    resolveInstall(
+      ok(
+        makeUpdateState({
+          status: 'installing',
+          availableVersion: '1.0.1'
+        })
+      )
+    );
+    const resolvedState = await installPromise;
+    expect(useUpdaterStore.getState().state).toEqual(newerPush);
+    expect(resolvedState).toEqual(newerPush);
+    expect(useUpdaterStore.getState().busyAction).toBeNull();
+
+    // Same guarantee for checkForUpdates when a push arrives before check() resolves
+    let resolveCheck!: (value: Result<UpdateState>) => void;
+    mockUpdaterApi.check = vi.fn(
+      () =>
+        new Promise<Result<UpdateState>>((resolvePromise) => {
+          resolveCheck = resolvePromise;
+        })
+    );
+    const checkPromise = useUpdaterStore.getState().checkForUpdates();
+    const newerCheckPush = makeUpdateState({
+      status: 'available',
+      availableVersion: '1.2.0'
+    });
+    stateChangeListener?.(newerCheckPush);
+
+    resolveCheck(
+      ok(
+        makeUpdateState({
+          status: 'up_to_date'
+        })
+      )
+    );
+    const resolvedCheck = await checkPromise;
+    expect(useUpdaterStore.getState().state).toEqual(newerCheckPush);
+    expect(resolvedCheck).toEqual(newerCheckPush);
+    expect(useUpdaterStore.getState().busyAction).toBeNull();
+
+    // Even if an in-flight IPC call rejects after a newer push, it must not overwrite the newer push
+    let rejectInstall!: (reason?: unknown) => void;
+    mockUpdaterApi.install = vi.fn(
+      () =>
+        new Promise<Result<UpdateState>>((_resolvePromise, rejectPromise) => {
+          rejectInstall = rejectPromise;
+        })
+    );
+    const failingInstallPromise = useUpdaterStore.getState().installAndRestart();
+    const postErrorPush = makeUpdateState({
+      status: 'up_to_date',
+      lastCheckedAt: '2026-12-17T18:30:00.000Z'
+    });
+    stateChangeListener?.(postErrorPush);
+
+    rejectInstall(new Error('Stale IPC reject'));
+    const settledAfterReject = await failingInstallPromise;
+    expect(useUpdaterStore.getState().state).toEqual(postErrorPush);
+    expect(settledAfterReject).toEqual(postErrorPush);
+    expect(useUpdaterStore.getState().busyAction).toBeNull();
+  });
 });
 
 describe('updater UI static integration contracts', () => {
@@ -314,6 +474,8 @@ describe('updater UI static integration contracts', () => {
       'Cronômetro ativo — seu tempo já está salvo e será retomado ao reabrir.'
     );
     expect(src).toContain('noticeMessage');
+    expect(src).toContain('busyAction');
+    expect(src).toContain("busyAction === 'install'");
     expect(src).toContain('<UpdateHeaderAction />');
     expect(src).toContain('<Badge variant="accent">{planName}</Badge>');
   });
@@ -338,18 +500,26 @@ describe('updater UI static integration contracts', () => {
     expect(flashcardsSrc).not.toContain('activePlan');
   });
 
-  it('renders a subtle Solar Orange dot in Sidebar Settings button for available updates while keeping sidebar contrast rules', () => {
+  it('renders a high-contrast Solar Orange dot with halo ring in Sidebar Settings only outside settings route while keeping sidebar contrast rules', () => {
     const sidebarSrc = readFileSync(SIDEBAR_PATH, 'utf-8');
+    const settingsButtonStart = sidebarSrc.indexOf("onClick={() => setRoute('settings')}");
+    const settingsButtonEnd = sidebarSrc.indexOf('</button>', settingsButtonStart);
+    const settingsButtonBlock = sidebarSrc.slice(settingsButtonStart, settingsButtonEnd);
+
     expect(sidebarSrc).toContain('useUpdaterStore');
     expect(sidebarSrc).toContain("=== 'available'");
-    expect(sidebarSrc).toContain('h-2 w-2');
-    expect(sidebarSrc).toContain('rounded-full');
-    expect(sidebarSrc).toContain('bg-[var(--highlight-vivid)]');
+    expect(sidebarSrc).toContain("hasAvailableUpdate && route !== 'settings'");
+    expect(settingsButtonBlock).toContain('h-2 w-2');
+    expect(settingsButtonBlock).toContain('rounded-full');
+    expect(settingsButtonBlock).toContain('bg-[var(--highlight-vivid)]');
+    expect(settingsButtonBlock).toContain('ring-2 ring-[var(--sidebar-active-bg)]');
+    const dotMatches = settingsButtonBlock.match(/rounded-full bg-\[var\(--highlight-vivid\)\] ring-2 ring-\[var\(--sidebar-active-bg\)\]/g);
+    expect(dotMatches).toHaveLength(2);
     expect(sidebarSrc).not.toContain('focus-visible:ring-focus');
     expect(sidebarSrc).not.toContain('text-warning');
   });
 
-  it('initializes useUpdaterStore with cleanup and renders dismissible global update error AlertBanner in App.tsx', () => {
+  it('initializes useUpdaterStore with cleanup and binds busyAction to Tentar novamente in App.tsx', () => {
     const appSrc = readFileSync(APP_PATH, 'utf-8');
     expect(appSrc).toContain('useUpdaterStore');
     expect(appSrc).toContain('shouldShowGlobalUpdateError');
@@ -361,6 +531,9 @@ describe('updater UI static integration contracts', () => {
     expect(appSrc).toContain('Ver no GitHub');
     expect(appSrc).toContain('downloadedFilePath');
     expect(appSrc).toContain('releaseUrl');
+    expect(appSrc).toContain('state.busyAction');
+    expect(appSrc).toContain("loading={busyAction === 'install'}");
+    expect(appSrc).toContain('disabled={busyAction !== null}');
   });
 
   it('compiles all Tailwind utility classes used by PlanHeaderActions and Sidebar update indicator', async () => {
@@ -384,6 +557,8 @@ describe('updater UI static integration contracts', () => {
       'shrink-0',
       'rounded-full',
       'bg-[var(--highlight-vivid)]',
+      'ring-2',
+      'ring-[var(--sidebar-active-bg)]',
       'top-1.5',
       'right-1.5',
       'mb-5'
@@ -392,6 +567,7 @@ describe('updater UI static integration contracts', () => {
     expect(css).toContain('--tw-numeric-spacing: tabular-nums');
     expect(css).toContain('background-color: var(--highlight-vivid)');
     expect(css).toContain('border-radius: var(--radius-full)');
+    expect(css).toContain('var(--sidebar-active-bg)');
   });
 
   it('renders the Atualizações do aplicativo card in SettingsPage.tsx after Planos de estudo covering all UpdateStatus states', () => {
@@ -455,7 +631,16 @@ describe('updater UI static integration contracts', () => {
     expect(settingsSrc).toContain('downloadedFilePath');
     expect(settingsSrc).toContain('releaseUrl');
 
-    // 60-30-10 discipline: zero raw hex colors and tabular-nums alignment
+    // 60-30-10 discipline: zero raw hex colors, busyAction in-flight guards, and tabular-nums alignment
+    const checkBtnIdx = settingsSrc.indexOf('<span>Verificar atualizações</span>');
+    const checkBtnStart = settingsSrc.lastIndexOf('<Button', checkBtnIdx);
+    const checkBtnBlock = settingsSrc.slice(checkBtnStart, checkBtnIdx);
+    expect(settingsSrc).toContain('state.busyAction');
+    expect(settingsSrc).toContain('loading={busyAction !== null}');
+    expect(settingsSrc).toContain('disabled={busyAction !== null}');
+    expect(settingsSrc).toContain("loading={isInstallingOrDownloading || busyAction === 'install'}");
+    expect(settingsSrc).toMatch(/const isBusy =[\s\S]*?busyAction !== null/);
+    expect(checkBtnBlock).toContain("disabled={status === 'unsupported' || isBusy || busyAction !== null}");
     expect(settingsSrc).not.toMatch(/#[0-9a-f]{3,8}/i);
     expect(settingsSrc).toContain('tabular-nums');
   });

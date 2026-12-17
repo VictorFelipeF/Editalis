@@ -13,6 +13,7 @@ const TIMER_SAVED_TOOLTIP =
  */
 export function UpdateHeaderAction() {
   const updaterState = useUpdaterStore((state) => state.state);
+  const busyAction = useUpdaterStore((state) => state.busyAction);
   const installAndRestart = useUpdaterStore((state) => state.installAndRestart);
   const setRoute = useAppStore((state) => state.setRoute);
   const timer = useTimerStore((state) => state.timer);
@@ -52,7 +53,8 @@ export function UpdateHeaderAction() {
   }
 
   const versionTag = availableVersion ? `v${availableVersion}` : 'atualização';
-  const isBusy = status === 'downloading' || status === 'installing';
+  const isBusy =
+    status === 'downloading' || status === 'installing' || busyAction === 'install';
 
   const label =
     status === 'downloading'
@@ -80,11 +82,14 @@ export function UpdateHeaderAction() {
       variant="highlight"
       size="sm"
       loading={isBusy}
+      disabled={busyAction !== null}
       title={title}
       className="tabular-nums"
       onClick={() => void installAndRestart()}
     >
-      {status === 'available' && <Download className="h-3.5 w-3.5" aria-hidden="true" />}
+      {status === 'available' && !isBusy && (
+        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+      )}
       <span>{label}</span>
     </Button>
   );

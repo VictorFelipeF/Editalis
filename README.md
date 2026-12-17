@@ -24,7 +24,7 @@ Aplicativo desktop pessoal e offline para monitoramento de horas líquidas de es
 O Editalis funciona **100% offline**, sem criação de conta nem envio de dados para servidores externos. Todo o histórico fica salvo localmente em um banco SQLite em:
 
 ```text
-~/.config/monitor-de-estudos/monitor-de-estudos.db
+~/.config/editalis/editalis.db
 ```
 
 ## Instalação e Atualizações Automáticas
@@ -77,7 +77,7 @@ npm run build
 npm run dist:deb
 
 # Instalar localmente
-sudo apt install ./dist/monitor-de-estudos_1.0.0_amd64.deb
+sudo apt install ./dist/editalis_<versão>_amd64.deb
 ```
 
 ## Licença

@@ -160,9 +160,9 @@ describe('release workflow and electron-builder publish configuration', () => {
     expect(workflow).toContain('git push origin HEAD:main --follow-tags');
 
     expect(workflow).toContain('npm run dist:deb -- --publish never');
-    expect(workflow).toContain('dist/monitor-de-estudos_${VERSION}_amd64.deb');
+    expect(workflow).toContain('dist/editalis_${VERSION}_amd64.deb');
     expect(workflow).toContain('dist/latest-linux.yml');
-    expect(workflow).toContain('monitor-de-estudos_${VERSION}_amd64.deb');
+    expect(workflow).toContain('editalis_${VERSION}_amd64.deb');
 
     expect(workflow).toMatch(/^\s+GH_TOKEN:\s*\$\{\{\s*secrets\.GITHUB_TOKEN\s*\}\}$/m);
     expect(workflow).toContain('gh release view');

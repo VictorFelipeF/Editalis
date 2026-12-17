@@ -1,6 +1,6 @@
-appId: com.monitordeestudos.app
-productName: monitor-de-estudos
-executableName: monitor-de-estudos
+appId: com.editalis.app
+productName: editalis
+executableName: editalis
 directories:
   buildResources: build
   output: dist
@@ -27,13 +27,16 @@ linux:
       Name: Editalis
       GenericName: Plataforma de Estudos
       Comment: Aplicativo desktop pessoal para monitoramento de horas líquidas de estudo
-      StartupWMClass: monitor-de-estudos
+      StartupWMClass: editalis
       Categories: Education;Utility;
       Terminal: "false"
 deb:
-  packageName: monitor-de-estudos
+  packageName: editalis
   packageCategory: education
   artifactName: ${name}_${version}_${arch}.${ext}
+  fpm:
+    - "--replaces=monitor-de-estudos"
+    - "--conflicts=monitor-de-estudos"
 publish:
   provider: github
   owner: VictorFelipeF

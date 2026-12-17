@@ -137,7 +137,7 @@ describe('updater.service', () => {
       platform: 'linux',
       arch: 'x64',
       userDataDir,
-      execPath: '/opt/monitor-de-estudos/monitor-de-estudos',
+      execPath: '/opt/editalis/editalis',
       openExternal,
       showItemInFolder,
       onBeforeRelaunch,
@@ -208,10 +208,10 @@ describe('updater.service', () => {
     const updatesDir = join(userDataDir, 'updates');
     mkdirSync(updatesDir, { recursive: true, mode: 0o700 });
 
-    const olderDeb = join(updatesDir, 'monitor-de-estudos_0.9.5_amd64.deb');
-    const equalDeb = join(updatesDir, 'monitor-de-estudos_1.0.0_amd64.deb');
-    const partFile = join(updatesDir, 'monitor-de-estudos_1.0.1_amd64.deb.part');
-    const newerDeb = join(updatesDir, 'monitor-de-estudos_1.0.1_amd64.deb');
+    const olderDeb = join(updatesDir, 'editalis_0.9.5_amd64.deb');
+    const equalDeb = join(updatesDir, 'editalis_1.0.0_amd64.deb');
+    const partFile = join(updatesDir, 'editalis_1.0.1_amd64.deb.part');
+    const newerDeb = join(updatesDir, 'editalis_1.0.1_amd64.deb');
     const unrelatedFile = join(updatesDir, 'notes.txt');
 
     writeFileSync(olderDeb, 'old');
@@ -233,13 +233,13 @@ describe('updater.service', () => {
     const artifact = createFakeDeb('deb-1.0.0');
     const equalYaml = buildManifestYaml(
       '1.0.0',
-      'monitor-de-estudos_1.0.0_amd64.deb',
+      'editalis_1.0.0_amd64.deb',
       artifact.sha512,
       artifact.size
     );
     const olderYaml = buildManifestYaml(
       '0.9.9',
-      'monitor-de-estudos_0.9.9_amd64.deb',
+      'editalis_0.9.9_amd64.deb',
       artifact.sha512,
       artifact.size
     );
@@ -302,7 +302,7 @@ describe('updater.service', () => {
     const artifact = createFakeDeb('new-version-deb-bytes');
     const yaml = buildManifestYaml(
       '1.0.1',
-      'monitor-de-estudos_1.0.1_amd64.deb',
+      'editalis_1.0.1_amd64.deb',
       artifact.sha512,
       artifact.size
     );
@@ -326,7 +326,7 @@ describe('updater.service', () => {
       'https://github.com/VictorFelipeF/Editalis/releases/tag/v1.0.1'
     );
     expect(state.downloadedFilePath).toBeNull();
-    expect(existsSync(join(userDataDir, 'updates', 'monitor-de-estudos_1.0.1_amd64.deb'))).toBe(
+    expect(existsSync(join(userDataDir, 'updates', 'editalis_1.0.1_amd64.deb'))).toBe(
       false
     );
   });
@@ -338,7 +338,7 @@ describe('updater.service', () => {
     const chunkD = Buffer.from('DDDD-part-4');
     const fullBuffer = Buffer.concat([chunkA, chunkB, chunkC, chunkD]);
     const artifact = createFakeDeb(fullBuffer);
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     let observedPartFileDuringDownload = false;
@@ -446,7 +446,7 @@ describe('updater.service', () => {
     expect(okResult.fetchImpl).toHaveBeenCalledTimes(2);
     expect(okResult.fetchImpl).toHaveBeenNthCalledWith(
       2,
-      'https://github.com/VictorFelipeF/Editalis/releases/download/v1.0.1/monitor-de-estudos_1.0.1_amd64.deb',
+      'https://github.com/VictorFelipeF/Editalis/releases/download/v1.0.1/editalis_1.0.1_amd64.deb',
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     );
     expect(observedPartFileDuringDownload).toBe(true);
@@ -471,7 +471,7 @@ describe('updater.service', () => {
     });
     expect(okResult.spawnCalls[1]).toEqual({
       command: 'systemd-run',
-      args: ['--user', '--collect', '--quiet', '--', '/opt/monitor-de-estudos/monitor-de-estudos'],
+      args: ['--user', '--collect', '--quiet', '--', '/opt/editalis/editalis'],
       options: { shell: false, stdio: 'ignore' }
     });
     expect(okResult.callOrder).toEqual(['pkexec', 'onBeforeRelaunch', 'systemd-run', 'quitApp']);
@@ -481,7 +481,7 @@ describe('updater.service', () => {
     // Fallback test when systemd-run returns ENOENT
     const fallbackResult = await runHappyPath('enoent');
     expect(fallbackResult.spawnCalls[2]).toEqual({
-      command: '/opt/monitor-de-estudos/monitor-de-estudos',
+      command: '/opt/editalis/editalis',
       args: [],
       options: { detached: true, stdio: 'ignore', shell: false }
     });
@@ -497,7 +497,7 @@ describe('updater.service', () => {
 
   it('reuses valid cached .deb on installAndRestart without re-downloading', async () => {
     const artifact = createFakeDeb('cached-valid-deb');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     const userDataDir = createTempUserData();
@@ -552,7 +552,7 @@ describe('updater.service', () => {
 
   it('rejects same-size tampered cached .deb before pkexec when re-download fails', async () => {
     const artifact = createFakeDeb('valid-cached-deb-bytes');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     const userDataDir = createTempUserData();
@@ -594,7 +594,7 @@ describe('updater.service', () => {
 
   it('cleans up .part and preserves availableVersion/releaseUrl on stream error or SHA-512 mismatch', async () => {
     const validArtifact = createFakeDeb('valid-deb-bytes');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml(
       '1.0.1',
       filename,
@@ -686,7 +686,7 @@ describe('updater.service', () => {
 
   it('enforces single-flight lock during checking, downloading, and installing', async () => {
     const artifact = createFakeDeb('single-flight-deb');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     let resolveManifest!: (value: Response) => void;
@@ -766,7 +766,7 @@ describe('updater.service', () => {
 
   it('returns cleanly to available with noticeMessage and cached file when pkexec is canceled (126 or 127 dismissed)', async () => {
     const artifact = createFakeDeb('cancel-deb-content');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     for (const scenario of [
@@ -829,7 +829,7 @@ describe('updater.service', () => {
 
   it('handles pkexec failures (ENOENT / exit 1) preserving valid deb and blocks TOCTOU tampering before pkexec', async () => {
     const artifact = createFakeDeb('install-error-and-toctou');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     // Subcase A: pkexec ENOENT preserves downloadedFilePath for fallback folder button
@@ -940,7 +940,7 @@ describe('updater.service', () => {
 
   it('openReleasePage and showDownloadedFile strictly enforce URL allowlist and updates/ containment', async () => {
     const artifact = createFakeDeb('reveal-deb');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>
@@ -995,7 +995,7 @@ describe('updater.service', () => {
 
   it('supports unknown download size (null progressPercent) and disposes cleanly without dangling errors', async () => {
     const artifact = createFakeDeb('unknown-size-deb');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     // Omit size from manifest AND content-length header
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512);
 
@@ -1053,7 +1053,7 @@ describe('updater.service', () => {
 
   it('enforces manifest timeout and download inactivity timeout without leaking timers', async () => {
     const artifact = createFakeDeb('timeout-deb');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     const hangingFetch = vi.fn(
@@ -1108,7 +1108,7 @@ describe('updater.service', () => {
 
   it('falls back to detached execPath launch when systemd-run exits non-zero', async () => {
     const artifact = createFakeDeb('systemd-nonzero-fallback');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>
@@ -1140,7 +1140,7 @@ describe('updater.service', () => {
 
     expect(spawnImpl).toHaveBeenNthCalledWith(
       3,
-      '/opt/monitor-de-estudos/monitor-de-estudos',
+      '/opt/editalis/editalis',
       [],
       { detached: true, stdio: 'ignore', shell: false }
     );
@@ -1151,7 +1151,7 @@ describe('updater.service', () => {
 
   it('transitions to download error when updatesDir creation fails instead of throwing unhandled rejection', async () => {
     const artifact = createFakeDeb('mkdir-failure-deb');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>
@@ -1185,7 +1185,7 @@ describe('updater.service', () => {
 
   it('still calls quitApp when detached fallback spawn throws synchronously', async () => {
     const artifact = createFakeDeb('fallback-throw-deb');
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>
@@ -1195,7 +1195,7 @@ describe('updater.service', () => {
     );
 
     const spawnImpl: UpdaterSpawnFn = vi.fn((command) => {
-      if (command === '/opt/monitor-de-estudos/monitor-de-estudos') {
+      if (command === '/opt/editalis/editalis') {
         throw Object.assign(new Error('spawn EACCES'), { code: 'EACCES' });
       }
       const child = new FakeChildProcess();
@@ -1227,7 +1227,7 @@ describe('updater.service', () => {
     const chunk1 = Buffer.from('in-flight-chunk-1-');
     const chunk2 = Buffer.from('in-flight-chunk-2');
     const artifact = createFakeDeb(Buffer.concat([chunk1, chunk2]));
-    const filename = 'monitor-de-estudos_1.0.1_amd64.deb';
+    const filename = 'editalis_1.0.1_amd64.deb';
     const yaml = buildManifestYaml('1.0.1', filename, artifact.sha512, artifact.size);
 
     let releaseSecondChunk!: () => void;

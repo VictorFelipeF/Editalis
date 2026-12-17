@@ -801,7 +801,7 @@ describe('IPC registration and validation', () => {
     const installingState: UpdateState = {
       ...availableState,
       status: 'installing',
-      downloadedFilePath: '/home/user/.config/monitor-de-estudos/updates/monitor-de-estudos_1.0.1_amd64.deb'
+      downloadedFilePath: '/home/user/.config/editalis/updates/editalis_1.0.1_amd64.deb'
     };
 
     let currentState = baseState;

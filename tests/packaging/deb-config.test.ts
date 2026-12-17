@@ -17,10 +17,10 @@ describe('Ubuntu .deb packaging configuration', () => {
   it('configures package.json metadata, dist:deb script, and electron-builder dependency', () => {
     const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')) as PackageJson;
 
-    expect(pkg.name).toBe('monitor-de-estudos');
+    expect(pkg.name).toBe('editalis');
     expect(pkg.author).toBeTruthy();
     expect(pkg.homepage).toMatch(/^https?:\/\//);
-    expect(pkg.desktopName).toBe('monitor-de-estudos.desktop');
+    expect(pkg.desktopName).toBe('editalis.desktop');
     expect(pkg.scripts?.['dist:deb']).toBe('electron-vite build && electron-builder --linux deb');
     expect(pkg.devDependencies?.['electron-builder']).toBeTruthy();
   });
@@ -31,8 +31,9 @@ describe('Ubuntu .deb packaging configuration', () => {
 
     const yaml = readFileSync(configPath, 'utf8');
 
-    expect(yaml).toMatch(/^productName:\s*monitor-de-estudos$/m);
-    expect(yaml).toMatch(/^executableName:\s*monitor-de-estudos$/m);
+    expect(yaml).toMatch(/^appId:\s*com\.editalis\.app$/m);
+    expect(yaml).toMatch(/^productName:\s*editalis$/m);
+    expect(yaml).toMatch(/^executableName:\s*editalis$/m);
     expect(yaml).toMatch(/^\s*-\s*from:\s*build\/icons\/512x512\.png$/m);
     expect(yaml).toMatch(/^\s*to:\s*icon\.png$/m);
     expect(yaml).toMatch(/^\s*-\s*out\/\*\*\/\*$/m);
@@ -43,9 +44,12 @@ describe('Ubuntu .deb packaging configuration', () => {
     expect(yaml).toMatch(/^\s*icon:\s*build\/icons$/m);
     expect(yaml).toMatch(/^\s*syncDesktopName:\s*true$/m);
     expect(yaml).toMatch(/^\s*synopsis:\s*.+$/m);
+    expect(yaml).toMatch(/^\s*packageName:\s*editalis$/m);
     expect(yaml).toMatch(/^\s*packageCategory:\s*education$/m);
+    expect(yaml).toMatch(/^\s*-\s*"?--replaces=monitor-de-estudos"?$/m);
+    expect(yaml).toMatch(/^\s*-\s*"?--conflicts=monitor-de-estudos"?$/m);
     expect(yaml).toMatch(/^\s*Name:\s*Editalis$/m);
-    expect(yaml).toMatch(/^\s*StartupWMClass:\s*monitor-de-estudos$/m);
+    expect(yaml).toMatch(/^\s*StartupWMClass:\s*editalis$/m);
     expect(yaml).not.toContain('tests/');
     expect(yaml).not.toContain('docs/');
     expect(yaml).not.toContain('--no-sandbox');

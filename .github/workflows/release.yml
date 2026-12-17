@@ -115,7 +115,7 @@ jobs:
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           npm run dist:deb -- --publish never
-          DEB_FILE="dist/monitor-de-estudos_${VERSION}_amd64.deb"
+          DEB_FILE="dist/editalis_${VERSION}_amd64.deb"
           MANIFEST_FILE="dist/latest-linux.yml"
           if [ ! -f "$DEB_FILE" ]; then
             echo "Erro: pacote esperado não encontrado em $DEB_FILE." >&2
@@ -125,8 +125,8 @@ jobs:
             echo "Erro: manifesto esperado não encontrado em $MANIFEST_FILE." >&2
             exit 1
           fi
-          if ! grep -Fq "monitor-de-estudos_${VERSION}_amd64.deb" "$MANIFEST_FILE"; then
-            echo "Erro: $MANIFEST_FILE não referencia monitor-de-estudos_${VERSION}_amd64.deb." >&2
+          if ! grep -Fq "editalis_${VERSION}_amd64.deb" "$MANIFEST_FILE"; then
+            echo "Erro: $MANIFEST_FILE não referencia editalis_${VERSION}_amd64.deb." >&2
             exit 1
           fi
           if ! grep -Fq "version: ${VERSION}" "$MANIFEST_FILE"; then
@@ -140,7 +140,7 @@ jobs:
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           TAG="v${VERSION}"
-          DEB_FILE="dist/monitor-de-estudos_${VERSION}_amd64.deb"
+          DEB_FILE="dist/editalis_${VERSION}_amd64.deb"
           MANIFEST_FILE="dist/latest-linux.yml"
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Release ${TAG} já existe; evitando criação duplicada."

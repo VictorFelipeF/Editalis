@@ -512,7 +512,7 @@ describe('SQLite connection and migrations', () => {
     const memMode = memDb.prepare('PRAGMA journal_mode').get() as { journal_mode: string };
     expect(memMode.journal_mode).toBe('memory');
 
-    const dir = mkdtempSync(join(tmpdir(), 'monitor-de-estudos-test-'));
+    const dir = mkdtempSync(join(tmpdir(), 'editalis-test-'));
     tempDirs.push(dir);
     const fileDb = openDatabase(join(dir, 'nested', 'db-dir', 'test.db'));
     openDbs.push(fileDb);

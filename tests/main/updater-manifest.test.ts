@@ -77,17 +77,17 @@ describe('parseLatestLinuxYml', () => {
     const yaml = [
       'version: 1.0.1',
       'files:',
-      '  - url: monitor-de-estudos_1.0.1_amd64.deb',
+      '  - url: editalis_1.0.1_amd64.deb',
       `    sha512: ${VALID_SHA512}`,
       '    size: 104857600',
-      'path: monitor-de-estudos_1.0.1_amd64.deb',
+      'path: editalis_1.0.1_amd64.deb',
       `sha512: ${VALID_SHA512}`,
       "releaseDate: '2026-12-17T14:00:00.000Z'"
     ].join('\n');
 
     expect(parseLatestLinuxYml(yaml)).toEqual({
       version: '1.0.1',
-      filename: 'monitor-de-estudos_1.0.1_amd64.deb',
+      filename: 'editalis_1.0.1_amd64.deb',
       sha512: VALID_SHA512,
       size: 104857600
     });
@@ -96,13 +96,13 @@ describe('parseLatestLinuxYml', () => {
   it('parses single-quoted and double-quoted fields and handles missing size', () => {
     const yaml = [
       'version: "1.2.3"',
-      "path: 'monitor-de-estudos_1.2.3_amd64.deb'",
+      "path: 'editalis_1.2.3_amd64.deb'",
       `sha512: "${VALID_SHA512}"`
     ].join('\n');
 
     expect(parseLatestLinuxYml(yaml)).toEqual({
       version: '1.2.3',
-      filename: 'monitor-de-estudos_1.2.3_amd64.deb',
+      filename: 'editalis_1.2.3_amd64.deb',
       sha512: VALID_SHA512,
       size: null
     });
@@ -112,17 +112,17 @@ describe('parseLatestLinuxYml', () => {
     const yaml = [
       'version: 1.0.2',
       'files:',
-      '  - url: monitor-de-estudos-1.0.2.AppImage',
+      '  - url: editalis-1.0.2.AppImage',
       `    sha512: ${OTHER_VALID_SHA512}`,
       '    size: 999999',
-      '  - url: monitor-de-estudos_1.0.2_amd64.deb',
+      '  - url: editalis_1.0.2_amd64.deb',
       `    sha512: ${VALID_SHA512}`,
       '    size: 888888'
     ].join('\n');
 
     expect(parseLatestLinuxYml(yaml)).toEqual({
       version: '1.0.2',
-      filename: 'monitor-de-estudos_1.0.2_amd64.deb',
+      filename: 'editalis_1.0.2_amd64.deb',
       sha512: VALID_SHA512,
       size: 888888
     });
@@ -131,12 +131,12 @@ describe('parseLatestLinuxYml', () => {
   it('rejects path traversal, subdirectories, absolute URLs, and non-.deb extensions', () => {
     const cases = [
       `version: 1.0.1\npath: ../escape.deb\nsha512: ${VALID_SHA512}`,
-      `version: 1.0.1\npath: subdir/monitor-de-estudos_1.0.1_amd64.deb\nsha512: ${VALID_SHA512}`,
+      `version: 1.0.1\npath: subdir/editalis_1.0.1_amd64.deb\nsha512: ${VALID_SHA512}`,
       `version: 1.0.1\npath: foo..bar.deb\nsha512: ${VALID_SHA512}`,
       `version: 1.0.1\npath: https://evil.test/a.deb\nsha512: ${VALID_SHA512}`,
       `version: 1.0.1\nfiles:\n  - url: https://evil.test/a.deb\n    sha512: ${VALID_SHA512}`,
-      `version: 1.0.1\npath: monitor-de-estudos_1.0.1.AppImage\nsha512: ${VALID_SHA512}`,
-      `version: 1.0.1\npath: monitor-de-estudos_1.0.1.tar.gz\nsha512: ${VALID_SHA512}`
+      `version: 1.0.1\npath: editalis_1.0.1.AppImage\nsha512: ${VALID_SHA512}`,
+      `version: 1.0.1\npath: editalis_1.0.1.tar.gz\nsha512: ${VALID_SHA512}`
     ];
 
     for (const yaml of cases) {
@@ -170,17 +170,17 @@ describe('parseLatestLinuxYml', () => {
     const conflictingShaYaml = [
       'version: 1.0.1',
       'files:',
-      '  - url: monitor-de-estudos_1.0.1_amd64.deb',
+      '  - url: editalis_1.0.1_amd64.deb',
       `    sha512: ${OTHER_VALID_SHA512}`,
       '    size: 1000',
-      'path: monitor-de-estudos_1.0.1_amd64.deb',
+      'path: editalis_1.0.1_amd64.deb',
       `sha512: ${VALID_SHA512}`
     ].join('\n');
     expect(parseLatestLinuxYml(conflictingShaYaml)).toBeNull();
 
     const invalidSizeYaml = [
       'version: 1.0.1',
-      'path: monitor-de-estudos_1.0.1_amd64.deb',
+      'path: editalis_1.0.1_amd64.deb',
       `sha512: ${VALID_SHA512}`,
       'size: -10'
     ].join('\n');
@@ -195,9 +195,9 @@ describe('release URL builders and allowlist', () => {
       'https://github.com/VictorFelipeF/Editalis/releases/latest/download/latest-linux.yml'
     );
     expect(
-      buildReleaseAssetUrl(DEFAULT_UPDATE_REPO, '1.0.1', 'monitor-de-estudos_1.0.1_amd64.deb')
+      buildReleaseAssetUrl(DEFAULT_UPDATE_REPO, '1.0.1', 'editalis_1.0.1_amd64.deb')
     ).toBe(
-      'https://github.com/VictorFelipeF/Editalis/releases/download/v1.0.1/monitor-de-estudos_1.0.1_amd64.deb'
+      'https://github.com/VictorFelipeF/Editalis/releases/download/v1.0.1/editalis_1.0.1_amd64.deb'
     );
     expect(buildReleasePageUrl(DEFAULT_UPDATE_REPO, '1.0.1')).toBe(
       'https://github.com/VictorFelipeF/Editalis/releases/tag/v1.0.1'
@@ -226,7 +226,7 @@ describe('release URL builders and allowlist', () => {
     ).toBe(true);
     expect(
       isAllowedReleaseUrl(
-        'https://github.com/VictorFelipeF/Editalis/releases/download/v1.0.1/monitor-de-estudos_1.0.1_amd64.deb',
+        'https://github.com/VictorFelipeF/Editalis/releases/download/v1.0.1/editalis_1.0.1_amd64.deb',
         DEFAULT_UPDATE_REPO
       )
     ).toBe(true);
@@ -263,26 +263,26 @@ describe('release URL builders and allowlist', () => {
 
 describe('deb filename extraction and stale artifact cleanup', () => {
   it('extracts stable versions from valid .deb filenames', () => {
-    expect(extractVersionFromDebFilename('monitor-de-estudos_1.0.1_amd64.deb')).toBe('1.0.1');
-    expect(extractVersionFromDebFilename('monitor-de-estudos_1.10.2_x86_64.deb')).toBe('1.10.2');
-    expect(extractVersionFromDebFilename('monitor-de-estudos-1.0.0.deb')).toBe('1.0.0');
+    expect(extractVersionFromDebFilename('editalis_1.0.1_amd64.deb')).toBe('1.0.1');
+    expect(extractVersionFromDebFilename('editalis_1.10.2_x86_64.deb')).toBe('1.10.2');
+    expect(extractVersionFromDebFilename('editalis-1.0.0.deb')).toBe('1.0.0');
 
-    expect(extractVersionFromDebFilename('../monitor-de-estudos_1.0.1_amd64.deb')).toBeNull();
-    expect(extractVersionFromDebFilename('monitor-de-estudos_1.0.1-beta.1_amd64.deb')).toBeNull();
-    expect(extractVersionFromDebFilename('monitor-de-estudos_1.0.1_amd64.deb.part')).toBeNull();
+    expect(extractVersionFromDebFilename('../editalis_1.0.1_amd64.deb')).toBeNull();
+    expect(extractVersionFromDebFilename('editalis_1.0.1-beta.1_amd64.deb')).toBeNull();
+    expect(extractVersionFromDebFilename('editalis_1.0.1_amd64.deb.part')).toBeNull();
     expect(extractVersionFromDebFilename('readme.txt')).toBeNull();
   });
 
   it('marks .part files and <= currentVersion .deb files as stale while preserving newer .deb files', () => {
-    expect(isStaleUpdateArtifact('monitor-de-estudos_1.0.1_amd64.deb.part', '1.0.0')).toBe(true);
+    expect(isStaleUpdateArtifact('editalis_1.0.1_amd64.deb.part', '1.0.0')).toBe(true);
     expect(isStaleUpdateArtifact('partial.part', '1.0.0')).toBe(true);
 
-    expect(isStaleUpdateArtifact('monitor-de-estudos_1.0.0_amd64.deb', '1.0.0')).toBe(true);
-    expect(isStaleUpdateArtifact('monitor-de-estudos_0.9.9_amd64.deb', '1.0.0')).toBe(true);
-    expect(isStaleUpdateArtifact('monitor-de-estudos_1.2.0_amd64.deb', '1.10.0')).toBe(true);
+    expect(isStaleUpdateArtifact('editalis_1.0.0_amd64.deb', '1.0.0')).toBe(true);
+    expect(isStaleUpdateArtifact('editalis_0.9.9_amd64.deb', '1.0.0')).toBe(true);
+    expect(isStaleUpdateArtifact('editalis_1.2.0_amd64.deb', '1.10.0')).toBe(true);
 
-    expect(isStaleUpdateArtifact('monitor-de-estudos_1.0.1_amd64.deb', '1.0.0')).toBe(false);
-    expect(isStaleUpdateArtifact('monitor-de-estudos_1.10.0_amd64.deb', '1.2.0')).toBe(false);
+    expect(isStaleUpdateArtifact('editalis_1.0.1_amd64.deb', '1.0.0')).toBe(false);
+    expect(isStaleUpdateArtifact('editalis_1.10.0_amd64.deb', '1.2.0')).toBe(false);
 
     expect(isStaleUpdateArtifact('notes.txt', '1.0.0')).toBe(false);
   });

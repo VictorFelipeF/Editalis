@@ -14,7 +14,7 @@ export class ApiClientError extends Error {
 type UnwrappedApiGroup<T> = {
   [K in keyof T]: T[K] extends (...args: infer A) => Promise<Result<infer R>>
     ? (...args: A) => Promise<R>
-    : never;
+    : T[K];
 };
 
 export type ApiClient = {
@@ -107,5 +107,13 @@ export const api: ApiClient = {
     createCard: (input) => unwrap(window.api.flashcards.createCard(input)),
     updateCard: (cardId, patch) => unwrap(window.api.flashcards.updateCard(cardId, patch)),
     deleteCard: (cardId) => unwrap(window.api.flashcards.deleteCard(cardId))
+  },
+  updater: {
+    getState: () => unwrap(window.api.updater.getState()),
+    check: () => unwrap(window.api.updater.check()),
+    install: () => unwrap(window.api.updater.install()),
+    openRelease: () => unwrap(window.api.updater.openRelease()),
+    showDownload: () => unwrap(window.api.updater.showDownload()),
+    onStateChange: (listener) => window.api.updater.onStateChange(listener)
   }
 };

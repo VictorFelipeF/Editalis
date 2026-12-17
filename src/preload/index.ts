@@ -1,5 +1,6 @@
-import { contextBridge, ipcRenderer } from 'electron';
-import { IPC_CHANNELS } from '@shared/ipc-channels';
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { IPC_CHANNELS, IPC_EVENTS } from '@shared/ipc-channels';
+import type { UpdateState } from '@shared/types';
 import type { WindowApi } from '@shared/window-api';
 
 const api: WindowApi = {
@@ -96,6 +97,22 @@ const api: WindowApi = {
     updateCard: (cardId, patch) =>
       ipcRenderer.invoke(IPC_CHANNELS.FLASHCARDS_UPDATE_CARD, cardId, patch),
     deleteCard: (cardId) => ipcRenderer.invoke(IPC_CHANNELS.FLASHCARDS_DELETE_CARD, cardId)
+  },
+  updater: {
+    getState: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_GET_STATE),
+    check: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_CHECK),
+    install: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_INSTALL),
+    openRelease: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_OPEN_RELEASE),
+    showDownload: () => ipcRenderer.invoke(IPC_CHANNELS.UPDATER_SHOW_DOWNLOAD),
+    onStateChange: (listener) => {
+      const wrapped = (_event: IpcRendererEvent, state: UpdateState): void => {
+        listener(state);
+      };
+      ipcRenderer.on(IPC_EVENTS.UPDATER_STATE_CHANGED, wrapped);
+      return () => {
+        ipcRenderer.removeListener(IPC_EVENTS.UPDATER_STATE_CHANGED, wrapped);
+      };
+    }
   }
 };
 

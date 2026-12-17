@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from '../../src/main/db/connection';
 import { runMigrations } from '../../src/main/db/migrations';
 import { registerIpcHandlers, type IpcMainLike } from '../../src/main/ipc/register';
-import { IPC_CHANNELS } from '../../src/shared/ipc-channels';
+import { IPC_CHANNELS, IPC_EVENTS } from '../../src/shared/ipc-channels';
+import type { UpdaterController } from '../../src/main/services/updater.service';
 import type { WindowApi } from '../../src/shared/window-api';
 import type {
   ActiveCycleSummary,
@@ -21,13 +22,26 @@ import type {
   StudySessionWithMeta,
   SubjectWithStats,
   TodaySummary,
-  TopicWithStats
+  TopicWithStats,
+  UpdateState
 } from '../../src/shared/types';
 
 type IpcHandler = (_event: unknown, ...args: unknown[]) => unknown;
+type IpcRendererListener = (_event: unknown, ...args: unknown[]) => void;
 
 let activeInvoke: (<T>(channel: string, ...args: unknown[]) => Promise<Result<T>>) | null = null;
 const exposedGlobals = new Map<string, unknown>();
+const ipcRendererListeners = new Map<string, Set<IpcRendererListener>>();
+
+function emitIpcEvent(channel: string, ...args: unknown[]): void {
+  const listeners = ipcRendererListeners.get(channel);
+  if (!listeners) {
+    return;
+  }
+  for (const listener of [...listeners]) {
+    listener({}, ...args);
+  }
+}
 
 vi.mock('electron', () => ({
   contextBridge: {
@@ -41,6 +55,17 @@ vi.mock('electron', () => ({
         throw new Error('activeInvoke is not initialized');
       }
       return activeInvoke(channel, ...args);
+    },
+    on: (channel: string, listener: IpcRendererListener) => {
+      let listeners = ipcRendererListeners.get(channel);
+      if (!listeners) {
+        listeners = new Set();
+        ipcRendererListeners.set(channel, listeners);
+      }
+      listeners.add(listener);
+    },
+    removeListener: (channel: string, listener: IpcRendererListener) => {
+      ipcRendererListeners.get(channel)?.delete(listener);
     }
   }
 }));
@@ -71,7 +96,7 @@ function createFakeIpcMain(): {
 describe('IPC registration and validation', () => {
   const openDbs: DatabaseSync[] = [];
 
-  function setup(): {
+  function setup(updater?: UpdaterController): {
     db: DatabaseSync;
     handlers: Map<string, IpcHandler>;
     invoke: <T>(channel: string, ...args: unknown[]) => Promise<Result<T>>;
@@ -80,12 +105,17 @@ describe('IPC registration and validation', () => {
     openDbs.push(db);
     runMigrations(db);
     const { ipcMain, handlers, invoke } = createFakeIpcMain();
-    registerIpcHandlers(ipcMain, db);
+    if (updater) {
+      registerIpcHandlers(ipcMain, db, updater);
+    } else {
+      registerIpcHandlers(ipcMain, db);
+    }
     return { db, handlers, invoke };
   }
 
   afterEach(() => {
     activeInvoke = null;
+    ipcRendererListeners.clear();
     while (openDbs.length > 0) {
       try {
         openDbs.pop()?.close();
@@ -728,5 +758,150 @@ describe('IPC registration and validation', () => {
 
     const deletedDeck = await invoke<void>(IPC_CHANNELS.FLASHCARDS_DELETE_DECK, deckId);
     expect(deletedDeck.ok).toBe(true);
+  });
+
+  it('defaults updater handlers to unsupported when registerIpcHandlers receives 2 arguments', async () => {
+    const { invoke } = setup();
+
+    const stateRes = await invoke<UpdateState>(IPC_CHANNELS.UPDATER_GET_STATE);
+    expect(stateRes.ok).toBe(true);
+    if (!stateRes.ok) return;
+    expect(stateRes.data.status).toBe('unsupported');
+
+    const checkRes = await invoke<UpdateState>(IPC_CHANNELS.UPDATER_CHECK);
+    expect(checkRes.ok).toBe(true);
+    if (!checkRes.ok) return;
+    expect(checkRes.data.status).toBe('unsupported');
+  });
+
+  it('executes updater IPC round-trip via window.api.updater and handles onStateChange subscribe/unsubscribe', async () => {
+    const baseState: UpdateState = {
+      status: 'idle',
+      currentVersion: '1.0.0',
+      availableVersion: null,
+      progressPercent: null,
+      downloadedBytes: null,
+      totalBytes: null,
+      releaseUrl: null,
+      downloadedFilePath: null,
+      lastCheckedAt: null,
+      noticeMessage: null,
+      errorMessage: null,
+      errorStage: null,
+      checkOrigin: null
+    };
+    const availableState: UpdateState = {
+      ...baseState,
+      status: 'available',
+      availableVersion: '1.0.1',
+      releaseUrl: 'https://github.com/VictorFelipeF/Editalis/releases/tag/v1.0.1',
+      lastCheckedAt: '2026-12-17T18:00:00.000Z',
+      checkOrigin: 'manual'
+    };
+    const installingState: UpdateState = {
+      ...availableState,
+      status: 'installing',
+      downloadedFilePath: '/home/user/.config/monitor-de-estudos/updates/monitor-de-estudos_1.0.1_amd64.deb'
+    };
+
+    let currentState = baseState;
+    const fakeUpdater: UpdaterController = {
+      getState: vi.fn(() => currentState),
+      checkForUpdates: vi.fn(async () => {
+        currentState = availableState;
+        return currentState;
+      }),
+      installAndRestart: vi.fn(async () => {
+        currentState = installingState;
+        return currentState;
+      }),
+      openReleasePage: vi.fn(async () => {}),
+      showDownloadedFile: vi.fn(async () => {}),
+      subscribe: vi.fn(() => () => {}),
+      cleanupStaleUpdates: vi.fn(async () => {}),
+      dispose: vi.fn()
+    };
+
+    const { invoke } = setup(fakeUpdater);
+    activeInvoke = invoke;
+    await import('../../src/preload/index');
+    const windowApi = exposedGlobals.get('api') as WindowApi;
+    expect(windowApi).toBeDefined();
+
+    const getRes = await windowApi.updater.getState();
+    expect(getRes).toEqual({ ok: true, data: baseState });
+    expect(fakeUpdater.getState).toHaveBeenCalledTimes(1);
+
+    const checkRes = await windowApi.updater.check();
+    expect(checkRes).toEqual({ ok: true, data: availableState });
+    expect(fakeUpdater.checkForUpdates).toHaveBeenCalledWith('manual');
+
+    const installRes = await windowApi.updater.install();
+    expect(installRes).toEqual({ ok: true, data: installingState });
+    expect(fakeUpdater.installAndRestart).toHaveBeenCalledTimes(1);
+
+    const openReleaseRes = await windowApi.updater.openRelease();
+    expect(openReleaseRes).toEqual({ ok: true, data: undefined });
+    expect(fakeUpdater.openReleasePage).toHaveBeenCalledTimes(1);
+
+    const showDownloadRes = await windowApi.updater.showDownload();
+    expect(showDownloadRes).toEqual({ ok: true, data: undefined });
+    expect(fakeUpdater.showDownloadedFile).toHaveBeenCalledTimes(1);
+
+    const receivedStates: UpdateState[] = [];
+    const unsubscribe = windowApi.updater.onStateChange((state) => {
+      receivedStates.push(state);
+    });
+
+    emitIpcEvent(IPC_EVENTS.UPDATER_STATE_CHANGED, availableState);
+    expect(receivedStates).toEqual([availableState]);
+
+    unsubscribe();
+    emitIpcEvent(IPC_EVENTS.UPDATER_STATE_CHANGED, installingState);
+    expect(receivedStates).toEqual([availableState]);
+  });
+
+  it('awaits async handlers and maps rejected promises from updater to INTERNAL errors', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const rejectingUpdater: UpdaterController = {
+      getState: () => ({
+        status: 'idle',
+        currentVersion: '1.0.0',
+        availableVersion: null,
+        progressPercent: null,
+        downloadedBytes: null,
+        totalBytes: null,
+        releaseUrl: null,
+        downloadedFilePath: null,
+        lastCheckedAt: null,
+        noticeMessage: null,
+        errorMessage: null,
+        errorStage: null,
+        checkOrigin: null
+      }),
+      checkForUpdates: async () => {
+        throw new Error('Unexpected async updater failure');
+      },
+      installAndRestart: async () => {
+        throw new Error('Unexpected install failure');
+      },
+      openReleasePage: async () => {},
+      showDownloadedFile: async () => {},
+      subscribe: () => () => {},
+      cleanupStaleUpdates: async () => {},
+      dispose: () => {}
+    };
+
+    const { invoke } = setup(rejectingUpdater);
+
+    const result = await invoke<UpdateState>(IPC_CHANNELS.UPDATER_CHECK);
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'INTERNAL',
+        message: 'Erro interno inesperado'
+      }
+    });
+    expect(errorSpy).toHaveBeenCalledTimes(1);
   });
 });

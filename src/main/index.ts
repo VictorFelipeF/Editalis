@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, Menu, session } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, session, shell } from 'electron';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { IPC_EVENTS } from '@shared/ipc-channels';
 import {
   APP_INTERNAL_NAME,
   buildMainWindowOptions,
@@ -12,14 +13,20 @@ import {
 import { openDatabase } from './db/connection';
 import { runMigrations } from './db/migrations';
 import { registerIpcHandlers } from './ipc/register';
+import { createUpdaterService, type UpdaterController } from './services/updater.service';
 
 app.setName(APP_INTERNAL_NAME);
 
 const PRODUCTION_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'";
+const STARTUP_UPDATE_CHECK_DELAY_MS = 3_000;
 
 let db: DatabaseSync | null = null;
 let mainWindow: BrowserWindow | null = null;
+let updater: UpdaterController | null = null;
+let unsubscribeUpdater: (() => void) | null = null;
+let startupUpdateCheckTimer: ReturnType<typeof setTimeout> | null = null;
+let startupUpdateCheckScheduled = false;
 let cspRegistered = false;
 
 function getDevRendererUrl(): string | undefined {
@@ -63,6 +70,48 @@ function initDatabase(): DatabaseSync {
   return database;
 }
 
+function closeDatabase(): void {
+  if (!db) {
+    return;
+  }
+  try {
+    db.close();
+  } finally {
+    db = null;
+  }
+}
+
+function scheduleStartupUpdateCheck(win: BrowserWindow): void {
+  if (startupUpdateCheckScheduled) {
+    return;
+  }
+  win.webContents.once('did-finish-load', () => {
+    if (startupUpdateCheckScheduled) {
+      return;
+    }
+    startupUpdateCheckScheduled = true;
+    startupUpdateCheckTimer = setTimeout(() => {
+      startupUpdateCheckTimer = null;
+      void updater?.checkForUpdates('auto');
+    }, STARTUP_UPDATE_CHECK_DELAY_MS);
+  });
+}
+
+function cleanupUpdater(): void {
+  if (startupUpdateCheckTimer !== null) {
+    clearTimeout(startupUpdateCheckTimer);
+    startupUpdateCheckTimer = null;
+  }
+  if (unsubscribeUpdater) {
+    unsubscribeUpdater();
+    unsubscribeUpdater = null;
+  }
+  if (updater) {
+    updater.dispose();
+    updater = null;
+  }
+}
+
 function createMainWindow(): BrowserWindow {
   const icon = resolveAppIconPath({
     isPackaged: app.isPackaged,
@@ -95,6 +144,8 @@ function createMainWindow(): BrowserWindow {
     mainWindow = null;
   });
 
+  scheduleStartupUpdateCheck(win);
+
   const devRendererUrl = getDevRendererUrl();
   if (devRendererUrl) {
     void win.loadURL(devRendererUrl);
@@ -109,7 +160,25 @@ app.whenReady().then(() => {
   disableApplicationMenu(Menu);
   registerProductionCsp();
   db = initDatabase();
-  registerIpcHandlers(ipcMain, db);
+  updater = createUpdaterService({
+    currentVersion: app.getVersion(),
+    isPackaged: app.isPackaged,
+    platform: process.platform,
+    arch: process.arch,
+    userDataDir: app.getPath('userData'),
+    execPath: process.execPath,
+    openExternal: (url) => shell.openExternal(url),
+    showItemInFolder: (filePath) => shell.showItemInFolder(filePath),
+    onBeforeRelaunch: closeDatabase,
+    quitApp: () => app.exit(0)
+  });
+  unsubscribeUpdater = updater.subscribe((state) => {
+    if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+      mainWindow.webContents.send(IPC_EVENTS.UPDATER_STATE_CHANGED, state);
+    }
+  });
+  void updater.cleanupStaleUpdates();
+  registerIpcHandlers(ipcMain, db, updater);
   mainWindow = createMainWindow();
 
   app.on('activate', () => {
@@ -126,8 +195,6 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
-  if (db) {
-    db.close();
-    db = null;
-  }
+  cleanupUpdater();
+  closeDatabase();
 });

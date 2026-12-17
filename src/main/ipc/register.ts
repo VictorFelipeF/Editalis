@@ -103,6 +103,12 @@ import {
   startTimer,
   updateTimerTarget
 } from '../services/timer.service';
+import {
+  createUnsupportedUpdaterController,
+  type UpdaterController
+} from '../services/updater.service';
+
+const FALLBACK_APP_VERSION = '0.0.0';
 
 export interface IpcMainLike {
   handle(channel: string, listener: (_event: unknown, ...args: unknown[]) => unknown): void;
@@ -138,11 +144,11 @@ function toIpcError(error: unknown): IpcError {
 function registerHandler<T>(
   ipcMain: IpcMainLike,
   channel: IpcChannel,
-  handler: (...args: unknown[]) => T
+  handler: (...args: unknown[]) => T | Promise<T>
 ): void {
   ipcMain.handle(channel, async (_event, ...args): Promise<Result<T>> => {
     try {
-      const data = handler(...args);
+      const data = await handler(...args);
       return { ok: true, data };
     } catch (error) {
       return { ok: false, error: toIpcError(error) };
@@ -153,7 +159,11 @@ function registerHandler<T>(
 /**
  * Registers all typed IPC handlers on `ipcMain` with Zod payload validation and structured error mapping.
  */
-export function registerIpcHandlers(ipcMain: IpcMainLike, db: DatabaseSync): void {
+export function registerIpcHandlers(
+  ipcMain: IpcMainLike,
+  db: DatabaseSync,
+  updater: UpdaterController = createUnsupportedUpdaterController(FALLBACK_APP_VERSION)
+): void {
   // Settings
   registerHandler(ipcMain, IPC_CHANNELS.SETTINGS_GET, () => getAppSettings(db));
   registerHandler(ipcMain, IPC_CHANNELS.SETTINGS_UPDATE, (rawPatch) =>
@@ -338,4 +348,11 @@ export function registerIpcHandlers(ipcMain: IpcMainLike, db: DatabaseSync): voi
   registerHandler(ipcMain, IPC_CHANNELS.FLASHCARDS_DELETE_CARD, (rawCardId) =>
     deleteFlashcard(db, positiveIdSchema.parse(rawCardId))
   );
+
+  // Updater
+  registerHandler(ipcMain, IPC_CHANNELS.UPDATER_GET_STATE, () => updater.getState());
+  registerHandler(ipcMain, IPC_CHANNELS.UPDATER_CHECK, () => updater.checkForUpdates('manual'));
+  registerHandler(ipcMain, IPC_CHANNELS.UPDATER_INSTALL, () => updater.installAndRestart());
+  registerHandler(ipcMain, IPC_CHANNELS.UPDATER_OPEN_RELEASE, () => updater.openReleasePage());
+  registerHandler(ipcMain, IPC_CHANNELS.UPDATER_SHOW_DOWNLOAD, () => updater.showDownloadedFile());
 }

@@ -1,7 +1,7 @@
 /**
  * Editalis · 60-30-10 Color System
  * Single source of truth for Tailwind v4 @theme and semantic CSS tokens.
- * 60% White (.light) <-> Pure Black (:root / .dark), 30% Royal Blue (#2563eb), 10% Solar Orange (#ff5a1f / #d43e07).
+ * 60% White (.light) <-> Pure Black (:root / .dark), 30% Deep Navy (#102a5c), 10% Solar Orange (#ff5a1f / #d43e07).
  */
 
 @theme {
@@ -14,8 +14,8 @@
   --color-text-muted: #a1a8b8;
   --color-border-subtle: rgba(255, 255, 255, 0.12);
   --color-border-strong: rgba(255, 255, 255, 0.22);
-  --color-accent: #2563eb;
-  --color-accent-hover: #1d4ed8;
+  --color-accent: #102a5c;
+  --color-accent-hover: #0a1d42;
   --color-accent-foreground: #ffffff;
   --color-highlight: #ff5a1f;
   --color-highlight-hover: #ff6c37;
@@ -74,25 +74,25 @@
   --border-subtle: rgba(255, 255, 255, 0.12);
   --border-strong: rgba(255, 255, 255, 0.22);
 
-  /* 30% Structural Royal Blue */
-  --accent: #2563eb;
-  --accent-hover: #1d4ed8;
+  /* 30% Structural Deep Navy */
+  --accent: #102a5c;
+  --accent-hover: #0a1d42;
   --accent-foreground: #ffffff;
   --focus: #3b82f6;
-  --accent-surface: #0a1b3d;
-  --accent-border: #1c3f8c;
+  --accent-surface: #061126;
+  --accent-border: #193b7a;
   --accent-text: #7fb0ff;
 
-  /* 30% Permanent Royal Blue Sidebar (dark: active pill flips to pure black) */
-  --sidebar-bg: #2563eb;
-  --sidebar-border: #1d4ed8;
+  /* 30% Permanent Deep Navy Sidebar (dark: active pill flips to pure black) */
+  --sidebar-bg: #102a5c;
+  --sidebar-border: #193b7a;
   --sidebar-foreground: #ffffff;
-  --sidebar-muted: #ebf2ff;
-  --sidebar-hover: #1d4ed8;
+  --sidebar-muted: #dce6ff;
+  --sidebar-hover: #0a1d42;
   --sidebar-active-bg: #000000;
   --sidebar-active-text: #ffffff;
   --sidebar-active-icon: #60a5fa;
-  --sidebar-divider: rgba(255, 255, 255, 0.20);
+  --sidebar-divider: rgba(255, 255, 255, 0.18);
   --sidebar-focus: #ffffff;
 
   /* 10% Solar Orange highlight (dark) */
@@ -122,25 +122,25 @@
   --danger-border: #632028;
   --danger-text: #ff8f8f;
   --info: #60a5fa;
-  --info-surface: #0a1b3d;
-  --info-border: #1c3f8c;
+  --info-surface: #061126;
+  --info-border: #193b7a;
   --info-text: #7fb0ff;
 
-  /* Heatmap intensity tokens — Royal Blue scale (dark) */
+  /* Heatmap intensity tokens — Deep Navy scale (dark) */
   --heat-0-bg: #12151c;
   --heat-0-border: rgba(255, 255, 255, 0.10);
-  --heat-1-bg: #0e224f;
-  --heat-1-border: #1a3a7a;
-  --heat-2-bg: #173e94;
-  --heat-2-border: #2555bd;
-  --heat-3-bg: #2563eb;
-  --heat-3-border: #3b82f6;
-  --heat-4-bg: #60a5fa;
-  --heat-4-border: #93c5fd;
+  --heat-1-bg: #091836;
+  --heat-1-border: #132a57;
+  --heat-2-bg: #0d224a;
+  --heat-2-border: #193b7a;
+  --heat-3-bg: #102a5c;
+  --heat-3-border: #25509e;
+  --heat-4-bg: #3b82f6;
+  --heat-4-border: #60a5fa;
 
   /* Chrome & overlay tokens (dark) */
   --backdrop-scrim: rgba(0, 0, 0, 0.78);
-  --selection-bg: rgba(37, 99, 235, 0.35);
+  --selection-bg: rgba(16, 42, 92, 0.50);
   --scrollbar-thumb: rgba(161, 168, 184, 0.28);
   --scrollbar-thumb-hover: rgba(161, 168, 184, 0.48);
 
@@ -218,27 +218,27 @@
   --border-strong: rgba(255, 255, 255, 0.22);
   --color-border-strong: rgba(255, 255, 255, 0.22);
 
-  --accent: #2563eb;
-  --color-accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --color-accent-hover: #1d4ed8;
+  --accent: #102a5c;
+  --color-accent: #102a5c;
+  --accent-hover: #0a1d42;
+  --color-accent-hover: #0a1d42;
   --accent-foreground: #ffffff;
   --color-accent-foreground: #ffffff;
   --focus: #3b82f6;
   --color-focus: #3b82f6;
-  --accent-surface: #0a1b3d;
-  --accent-border: #1c3f8c;
+  --accent-surface: #061126;
+  --accent-border: #193b7a;
   --accent-text: #7fb0ff;
 
-  --sidebar-bg: #2563eb;
-  --sidebar-border: #1d4ed8;
+  --sidebar-bg: #102a5c;
+  --sidebar-border: #193b7a;
   --sidebar-foreground: #ffffff;
-  --sidebar-muted: #ebf2ff;
-  --sidebar-hover: #1d4ed8;
+  --sidebar-muted: #dce6ff;
+  --sidebar-hover: #0a1d42;
   --sidebar-active-bg: #000000;
   --sidebar-active-text: #ffffff;
   --sidebar-active-icon: #60a5fa;
-  --sidebar-divider: rgba(255, 255, 255, 0.20);
+  --sidebar-divider: rgba(255, 255, 255, 0.18);
   --sidebar-focus: #ffffff;
 
   --highlight: #ff5a1f;
@@ -278,23 +278,23 @@
   --danger-text: #ff8f8f;
   --info: #60a5fa;
   --color-info: #60a5fa;
-  --info-surface: #0a1b3d;
-  --info-border: #1c3f8c;
+  --info-surface: #061126;
+  --info-border: #193b7a;
   --info-text: #7fb0ff;
 
   --heat-0-bg: #12151c;
   --heat-0-border: rgba(255, 255, 255, 0.10);
-  --heat-1-bg: #0e224f;
-  --heat-1-border: #1a3a7a;
-  --heat-2-bg: #173e94;
-  --heat-2-border: #2555bd;
-  --heat-3-bg: #2563eb;
-  --heat-3-border: #3b82f6;
-  --heat-4-bg: #60a5fa;
-  --heat-4-border: #93c5fd;
+  --heat-1-bg: #091836;
+  --heat-1-border: #132a57;
+  --heat-2-bg: #0d224a;
+  --heat-2-border: #193b7a;
+  --heat-3-bg: #102a5c;
+  --heat-3-border: #25509e;
+  --heat-4-bg: #3b82f6;
+  --heat-4-border: #60a5fa;
 
   --backdrop-scrim: rgba(0, 0, 0, 0.78);
-  --selection-bg: rgba(37, 99, 235, 0.35);
+  --selection-bg: rgba(16, 42, 92, 0.50);
   --scrollbar-thumb: rgba(161, 168, 184, 0.28);
   --scrollbar-thumb-hover: rgba(161, 168, 184, 0.48);
 
@@ -325,29 +325,29 @@
   --border-strong: rgba(10, 11, 14, 0.20);
   --color-border-strong: rgba(10, 11, 14, 0.20);
 
-  /* 30% Structural Royal Blue */
-  --accent: #2563eb;
-  --color-accent: #2563eb;
-  --accent-hover: #1d4ed8;
-  --color-accent-hover: #1d4ed8;
+  /* 30% Structural Deep Navy */
+  --accent: #102a5c;
+  --color-accent: #102a5c;
+  --accent-hover: #0a1d42;
+  --color-accent-hover: #0a1d42;
   --accent-foreground: #ffffff;
   --color-accent-foreground: #ffffff;
-  --focus: #2563eb;
-  --color-focus: #2563eb;
-  --accent-surface: #eff4ff;
-  --accent-border: #c5d8fd;
-  --accent-text: #1d4ed8;
+  --focus: #102a5c;
+  --color-focus: #102a5c;
+  --accent-surface: #edf2fa;
+  --accent-border: #b9cae8;
+  --accent-text: #0a1d42;
 
-  /* 30% Permanent Royal Blue Sidebar (light: active pill flips to pure white) */
-  --sidebar-bg: #2563eb;
-  --sidebar-border: #1d4ed8;
+  /* 30% Permanent Deep Navy Sidebar (light: active pill flips to pure white) */
+  --sidebar-bg: #102a5c;
+  --sidebar-border: #0a1d42;
   --sidebar-foreground: #ffffff;
-  --sidebar-muted: #ebf2ff;
-  --sidebar-hover: #1d4ed8;
+  --sidebar-muted: #dce6ff;
+  --sidebar-hover: #0a1d42;
   --sidebar-active-bg: #ffffff;
-  --sidebar-active-text: #1d4ed8;
-  --sidebar-active-icon: #2563eb;
-  --sidebar-divider: rgba(255, 255, 255, 0.20);
+  --sidebar-active-text: #0a1d42;
+  --sidebar-active-icon: #102a5c;
+  --sidebar-divider: rgba(255, 255, 255, 0.18);
   --sidebar-focus: #ffffff;
 
   /* 10% Solar Orange highlight (light — WCAG AA+ text & non-text contrast) */
@@ -387,27 +387,27 @@
   --danger-surface: #fdf0f0;
   --danger-border: #f2c0c0;
   --danger-text: #a61e1e;
-  --info: #2563eb;
-  --color-info: #2563eb;
-  --info-surface: #eff4ff;
-  --info-border: #c5d8fd;
-  --info-text: #1d4ed8;
+  --info: #102a5c;
+  --color-info: #102a5c;
+  --info-surface: #edf2fa;
+  --info-border: #b9cae8;
+  --info-text: #0a1d42;
 
-  /* Heatmap intensity tokens — Royal Blue scale (light) */
+  /* Heatmap intensity tokens — Deep Navy scale (light) */
   --heat-0-bg: #edf1f7;
   --heat-0-border: rgba(10, 11, 14, 0.09);
-  --heat-1-bg: #cadbfc;
-  --heat-1-border: #a5c4fa;
-  --heat-2-bg: #8cb2fa;
-  --heat-2-border: #6998f5;
-  --heat-3-bg: #4c84f2;
-  --heat-3-border: #2e6ce8;
-  --heat-4-bg: #2563eb;
-  --heat-4-border: #1d4ed8;
+  --heat-1-bg: #c5d4ee;
+  --heat-1-border: #a1b8e2;
+  --heat-2-bg: #82a0d9;
+  --heat-2-border: #5f83c7;
+  --heat-3-bg: #31579e;
+  --heat-3-border: #204282;
+  --heat-4-bg: #102a5c;
+  --heat-4-border: #0a1d42;
 
   /* Chrome & overlay tokens (light) */
   --backdrop-scrim: rgba(10, 11, 14, 0.45);
-  --selection-bg: rgba(37, 99, 235, 0.20);
+  --selection-bg: rgba(16, 42, 92, 0.20);
   --scrollbar-thumb: rgba(75, 85, 101, 0.28);
   --scrollbar-thumb-hover: rgba(75, 85, 101, 0.48);
 

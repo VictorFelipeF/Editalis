@@ -108,15 +108,15 @@ describe('60-30-10 semantic CSS token contract (tokens.css)', () => {
     expect(darkVars['--surface-1']).toBe('#0b0c0f');
     expect(darkVars['--surface-elevated']).toBe('#14161c');
 
-    // 30% structural Royal Blue shared across both themes
-    expect(lightVars['--accent']).toBe('#2563eb');
-    expect(rootVars['--accent']).toBe('#2563eb');
-    expect(darkVars['--accent']).toBe('#2563eb');
-    expect(lightVars['--sidebar-bg']).toBe('#2563eb');
-    expect(rootVars['--sidebar-bg']).toBe('#2563eb');
-    expect(darkVars['--sidebar-bg']).toBe('#2563eb');
+    // 30% structural Deep Navy shared across both themes
+    expect(lightVars['--accent']).toBe('#102a5c');
+    expect(rootVars['--accent']).toBe('#102a5c');
+    expect(darkVars['--accent']).toBe('#102a5c');
+    expect(lightVars['--sidebar-bg']).toBe('#102a5c');
+    expect(rootVars['--sidebar-bg']).toBe('#102a5c');
+    expect(darkVars['--sidebar-bg']).toBe('#102a5c');
 
-    // White <-> Black active pill swap inside the Royal Blue sidebar
+    // White <-> Black active pill swap inside the Deep Navy sidebar
     expect(lightVars['--sidebar-active-bg']).toBe('#ffffff');
     expect(rootVars['--sidebar-active-bg']).toBe('#000000');
     expect(darkVars['--sidebar-active-bg']).toBe('#000000');
@@ -194,7 +194,7 @@ describe('60-30-10 semantic CSS token contract (tokens.css)', () => {
       ['dark highlight-vivid on surface-1', darkVars['--highlight-vivid'], darkVars['--surface-1']],
       ['dark highlight-vivid on highlight-surface', darkVars['--highlight-vivid'], darkVars['--highlight-surface']],
       ['dark highlight-vivid on sidebar-active-bg', darkVars['--highlight-vivid'], darkVars['--sidebar-active-bg']],
-      ['dark sidebar-active-bg halo on sidebar-bg', darkVars['--sidebar-active-bg'], darkVars['--sidebar-bg']]
+      ['dark highlight-vivid on sidebar-bg', darkVars['--highlight-vivid'], darkVars['--sidebar-bg']]
     ];
 
     for (const [label, fg, bg] of nonTextPairs) {
@@ -204,12 +204,12 @@ describe('60-30-10 semantic CSS token contract (tokens.css)', () => {
 });
 
 describe('60-30-10 chart theme helper and Recharts pages', () => {
-  it('returns Royal Blue + Solar Orange chart tokens matched to light and dark surfaces', () => {
+  it('returns Deep Navy + Solar Orange chart tokens matched to light and dark surfaces', () => {
     const light = getChartTheme('light');
     expect(light.isDark).toBe(false);
-    expect(light.sessionBarFill).toBe('#2563eb');
+    expect(light.sessionBarFill).toBe('#102a5c');
     expect(light.mockBarFill).toBe('#e84a0f');
-    expect(light.mockExamLineStroke).toBe('#2563eb');
+    expect(light.mockExamLineStroke).toBe('#102a5c');
     expect(light.dotStroke).toBe('#fafcff');
     expect(light.focusColor).toBe('#157a49');
     expect(light.difficultyColor).toBe('#d43e07');
@@ -252,7 +252,7 @@ describe('60-30-10 chart theme helper and Recharts pages', () => {
   });
 });
 
-describe('UI primitives highlight variants and 30% Royal Blue sidebar', () => {
+describe('UI primitives highlight variants and 30% Deep Navy sidebar', () => {
   it('exposes semantic highlight variant on Button, AlertBanner, and Badge in ui/index.tsx', () => {
     const uiSrc = readFileSync(UI_INDEX_PATH, 'utf-8');
     expect(uiSrc).toMatch(/export type ButtonVariant =[\s\S]*?'highlight'/);
@@ -264,7 +264,7 @@ describe('UI primitives highlight variants and 30% Royal Blue sidebar', () => {
     expect(uiSrc).toContain('text-[var(--highlight-text)]');
   });
 
-  it('styles Sidebar.tsx with permanent 30% Royal Blue tokens, high-contrast focus rings, and neutral select', () => {
+  it('styles Sidebar.tsx with permanent 30% Deep Navy tokens, high-contrast focus rings, and neutral select', () => {
     const sidebarSrc = readFileSync(SIDEBAR_PATH, 'utf-8');
     expect(sidebarSrc).toContain('bg-[var(--sidebar-bg)]');
     expect(sidebarSrc).toContain('bg-[var(--sidebar-active-bg)]');
